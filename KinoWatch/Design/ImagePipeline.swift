@@ -14,9 +14,7 @@ actor ImagePipeline {
 
     private let session: URLSession
     private let memory = NSCache<NSString, DecodedImage>()
-    /// Callers waiting on a download already in progress, by cache key. Plain continuations rather than shared
-    /// `Task` handles: awaiting a stored detached task's value crashed optimized (Release) builds at launch.
-    private var waiters: [String: [CheckedContinuation<DecodedImage?, Never>]] = [:]
+    private var inflight: [String: Task<DecodedImage?, Never>] = [:]
 
     init() {
         let config = URLSessionConfiguration.default
@@ -30,26 +28,22 @@ actor ImagePipeline {
     func image(for url: URL, maxPixelSize: Int) async -> DecodedImage? {
         let key = "\(url.absoluteString)#\(maxPixelSize)"
         if let cached = memory.object(forKey: key as NSString) { return cached }
-        if waiters[key] != nil {
-            return await withCheckedContinuation { waiters[key, default: []].append($0) }
-        }
+        if let running = inflight[key] { return await running.value }
 
-        waiters[key] = []
-        let result = await Self.fetch(url, session: session, maxPixelSize: maxPixelSize)
+        let session = session
+        let task = Task.detached(priority: .userInitiated) { () -> DecodedImage? in
+            guard let (data, response) = try? await session.data(from: url),
+                  (response as? HTTPURLResponse).map({ (200..<300).contains($0.statusCode) }) ?? true
+            else { return nil }
+            return Self.downsample(data, maxPixelSize: maxPixelSize)
+        }
+        inflight[key] = task
+        let result = await task.value
+        inflight[key] = nil
         if let result {
             memory.setObject(result, forKey: key as NSString, cost: result.cgImage.bytesPerRow * result.cgImage.height)
         }
-        for waiter in waiters.removeValue(forKey: key) ?? [] { waiter.resume(returning: result) }
         return result
-    }
-
-    /// Runs off the actor, so downloads and decoding don't serialize behind each other.
-    @concurrent
-    private static func fetch(_ url: URL, session: URLSession, maxPixelSize: Int) async -> DecodedImage? {
-        guard let (data, response) = try? await session.data(from: url),
-              (response as? HTTPURLResponse).map({ (200..<300).contains($0.statusCode) }) ?? true
-        else { return nil }
-        return downsample(data, maxPixelSize: maxPixelSize)
     }
 
     private static func downsample(_ data: Data, maxPixelSize: Int) -> DecodedImage? {
@@ -95,17 +89,14 @@ struct ArtworkImage: View {
             }
             .background(Theme.placeholder)
             .clipped()
-            .animation(.easeOut(duration: 0.25), value: image?.cgImage)
-            // Kept as a plain assignment from a helper: the previous loop-with-early-return inside this
-            // closure, assigning within `withAnimation`, crashed optimized (Release) builds.
-            .task(id: urls) { image = await firstAvailableImage() }
-    }
-
-    private func firstAvailableImage() async -> DecodedImage? {
-        for url in urls {
-            if let loaded = await ImagePipeline.shared.image(for: url, maxPixelSize: maxPixelSize) { return loaded }
-            if Task.isCancelled { return nil }
-        }
-        return nil
+            .task(id: urls) {
+                for url in urls {
+                    if let loaded = await ImagePipeline.shared.image(for: url, maxPixelSize: maxPixelSize) {
+                        withAnimation(.easeOut(duration: 0.25)) { image = loaded }
+                        return
+                    }
+                    if Task.isCancelled { return }
+                }
+            }
     }
 }

@@ -40,19 +40,19 @@ final class HomeModel {
     }
 
     func load() async {
-        await withTaskGroup(of: (String, ShelfState).self) { group in
-            for shelf in shelves {
-                let repository = repository
-                group.addTask {
-                    do {
-                        return (shelf.path, .loaded(try await repository.catalog(path: shelf.path).items))
-                    } catch {
-                        return (shelf.path, .failed)
-                    }
+        // One task per shelf rather than a task group: the group aborted optimized (Release) builds at launch
+        // inside Swift concurrency (`completeFuture` → `__cxa_pure_virtual`).
+        let repository = repository
+        let loads = shelves.map { shelf in
+            (shelf.path, Task { () -> ShelfState in
+                do {
+                    return .loaded(try await repository.catalog(path: shelf.path).items)
+                } catch {
+                    return .failed
                 }
-            }
-            for await (path, state) in group { states[path] = state }
+            })
         }
+        for (path, task) in loads { states[path] = await task.value }
         hasLoaded = true
     }
 }
