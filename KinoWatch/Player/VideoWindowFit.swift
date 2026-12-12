@@ -1,0 +1,41 @@
+#if os(macOS)
+import AppKit
+import SwiftUI
+
+/// Sizes a window's content to a video's exact aspect ratio, so the picture fills it without black bars.
+enum VideoWindowFit {
+    /// Resizes `window` around a video of `videoSize` (its display size, e.g. `AVPlayerItem.presentationSize`).
+    ///
+    /// Keeps the current width and top-left corner where possible; grows to honour the window's minimum
+    /// content size and shrinks to fit the screen, always preserving the video's aspect ratio.
+    /// Does nothing in full screen or before the video's size is known.
+    @MainActor
+    static func fit(_ window: NSWindow, to videoSize: CGSize) {
+        guard videoSize.width > 0, videoSize.height > 0, !window.styleMask.contains(.fullScreen),
+              let screen = window.screen ?? NSScreen.main
+        else { return }
+
+        let width = window.contentRect(forFrameRect: window.frame).width
+        let base = CGSize(width: width, height: width * videoSize.height / videoSize.width)
+        let minimum = window.contentMinSize
+        let chrome = window.frameRect(forContentRect: .zero).size
+        let grow = max(1, minimum.width / base.width, minimum.height / base.height)
+        let shrink = min(1, (screen.visibleFrame.width - chrome.width) / (base.width * grow),
+                         (screen.visibleFrame.height - chrome.height) / (base.height * grow))
+        let scale = grow * shrink
+        let size = CGSize(width: (base.width * scale).rounded(), height: (base.height * scale).rounded())
+
+        var frame = window.frameRect(forContentRect: CGRect(origin: .zero, size: size))
+        frame.origin = CGPoint(x: window.frame.minX, y: window.frame.maxY - frame.height)
+        window.setFrame(constrained(frame, to: screen.visibleFrame), display: true, animate: true)
+    }
+
+    /// Moves `frame` (not resizing it) so it lies inside `bounds`.
+    private static func constrained(_ frame: CGRect, to bounds: CGRect) -> CGRect {
+        var frame = frame
+        frame.origin.x = min(max(frame.minX, bounds.minX), bounds.maxX - frame.width)
+        frame.origin.y = min(max(frame.minY, bounds.minY), bounds.maxY - frame.height)
+        return frame
+    }
+}
+#endif

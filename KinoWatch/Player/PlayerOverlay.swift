@@ -3,7 +3,8 @@ import AVKit
 import SwiftUI
 
 /// In-window macOS player: AVPlayerView over the whole window with system controls,
-/// PiP, full screen and track menus, plus a self-hiding bar for close, next episode and pinning.
+/// PiP, full screen and track menus, plus a self-hiding bar for close, next episode, fitting the window
+/// to the video and pinning.
 struct PlayerOverlay: View {
     @Environment(PlayerModel.self) private var model
     @AppStorage(WindowPin.storageKey) private var keepOnTop = false
@@ -61,6 +62,17 @@ struct PlayerOverlay: View {
                 }
                 .keyboardShortcut("n", modifiers: [.command, .shift])
             }
+
+            Button {
+                // Only reachable from this window's bar or shortcut, so the key window is the player's window.
+                if let window = NSApp.keyWindow, !(window is NSPanel), let item = model.player.currentItem {
+                    VideoWindowFit.fit(window, to: item.presentationSize)
+                }
+            } label: {
+                Image(systemName: "aspectratio").frame(width: 18, height: 18)
+            }
+            .keyboardShortcut("0", modifiers: .command)
+            .help("Fit Window to Video (⌘0)")
 
             Toggle(isOn: $keepOnTop) {
                 Image(systemName: keepOnTop ? "pin.fill" : "pin").frame(width: 18, height: 18)
