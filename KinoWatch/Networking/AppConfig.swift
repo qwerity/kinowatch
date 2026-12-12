@@ -1,0 +1,30 @@
+import Foundation
+
+/// Static configuration for the kino.watch client.
+enum AppConfig {
+    static let baseURL = URL(string: "https://kino.watch")!
+    static let siteHost = "kino.watch"
+    static let bundleID = "com.example.kinowatch"
+    static let userAgent =
+        "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Safari/605.1.15"
+
+    /// Builds an absolute site URL from a path that may already carry a query string
+    /// (pagination links come back from the site as `/serial?page=2`).
+    static func url(_ path: String, query: [URLQueryItem] = []) -> URL {
+        let base = URL(string: path, relativeTo: baseURL)?.absoluteURL ?? baseURL
+        guard !query.isEmpty, var components = URLComponents(url: base, resolvingAgainstBaseURL: false) else {
+            return base
+        }
+        components.queryItems = (components.queryItems ?? []) + query
+        return components.url ?? base
+    }
+
+    /// Returns `true` when `url` belongs to kino.watch (or one of its subdomains)
+    /// and should therefore stay inside the app instead of opening in the system browser.
+    static func isInternal(_ url: URL) -> Bool {
+        guard let scheme = url.scheme?.lowercased() else { return false }
+        if scheme == "about" || scheme == "blob" || scheme == "data" { return true }
+        guard scheme == "https" || scheme == "http", let host = url.host?.lowercased() else { return false }
+        return host == siteHost || host.hasSuffix("." + siteHost)
+    }
+}

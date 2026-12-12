@@ -1,0 +1,40 @@
+import Foundation
+
+/// A title as shown in any list on the site (poster grid or row list).
+struct CatalogItem: Identifiable, Hashable, Sendable {
+    let id: Int
+    let path: String
+    let title: String
+    let originalTitle: String?
+    let posterURL: URL?
+    let newEpisodes: Int?
+    let flags: [String]
+    let typeLabel: String?
+    let plot: String?
+    let isWatched: Bool
+    let imdbRating: String?
+    let kinopoiskRating: String?
+
+    var ref: ItemRef { ItemRef(id: id, title: title, posterURL: posterURL) }
+}
+
+/// One page of a paginated list.
+struct CatalogPage: Sendable {
+    let items: [CatalogItem]
+    /// Site-relative link to the next page, if there is one.
+    let nextPath: String?
+}
+
+/// Navigation value for opening a title.
+struct ItemRef: Hashable, Sendable {
+    let id: Int
+    let title: String
+    let posterURL: URL?
+}
+
+/// A bookmark folder ("Закладки").
+struct BookmarkFolder: Identifiable, Hashable, Sendable {
+    let id: Int
+    let title: String
+    let count: Int?
+}

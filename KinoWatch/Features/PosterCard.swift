@@ -1,0 +1,85 @@
+import SwiftUI
+
+/// Poster tile: 2:3 artwork with new-episode badge, watched mark and ratings, title below.
+struct PosterCard: View {
+    let item: CatalogItem
+    var width: CGFloat? = nil
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            ArtworkImage(urls: Artwork.poster(itemId: item.id, poster: item.posterURL), maxPixelSize: 520)
+                .aspectRatio(2 / 3, contentMode: .fit)
+                .overlay(alignment: .topTrailing) { badge }
+                .overlay(alignment: .topLeading) { ratings }
+                .overlay {
+                    RoundedRectangle(cornerRadius: Theme.posterRadius, style: .continuous)
+                        .strokeBorder(.white.opacity(0.08))
+                }
+                .clipShape(RoundedRectangle(cornerRadius: Theme.posterRadius, style: .continuous))
+                .hoverLift()
+
+            VStack(alignment: .leading, spacing: 2) {
+                Text(item.title)
+                    .font(.footnote.weight(.semibold))
+                    .foregroundStyle(.primary)
+                    .lineLimit(1)
+                Text(item.originalTitle ?? item.typeLabel ?? " ")
+                    .font(.caption2)
+                    .foregroundStyle(.secondary)
+                    .lineLimit(1)
+            }
+        }
+        .frame(width: width)
+        .contentShape(Rectangle())
+        .accessibilityElement(children: .combine)
+    }
+
+    @ViewBuilder private var badge: some View {
+        if let count = item.newEpisodes, count > 0 {
+            Text("+\(count)")
+                .font(.caption.weight(.heavy))
+                .monospacedDigit()
+                .padding(.horizontal, 8)
+                .padding(.vertical, 4)
+                .background(Theme.accent, in: Capsule())
+                .foregroundStyle(.white)
+                .padding(8)
+                .accessibilityLabel("\(count) new episodes")
+        } else if item.isWatched {
+            Image(systemName: "checkmark")
+                .font(.caption.weight(.heavy))
+                .padding(6)
+                .background(.black.opacity(0.55), in: Circle())
+                .foregroundStyle(.white)
+                .padding(8)
+                .accessibilityLabel("Watched")
+        }
+    }
+
+    @ViewBuilder private var ratings: some View {
+        if let imdb = item.imdbRating {
+            RatingPill(label: "IMDb", value: imdb).padding(8)
+        } else if let kp = item.kinopoiskRating {
+            RatingPill(label: "KP", value: kp).padding(8)
+        }
+    }
+}
+
+/// Placeholder tile shown while a shelf or grid loads.
+struct PosterSkeleton: View {
+    var width: CGFloat? = nil
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            RoundedRectangle(cornerRadius: Theme.posterRadius, style: .continuous)
+                .fill(Theme.surface)
+                .aspectRatio(2 / 3, contentMode: .fit)
+            RoundedRectangle(cornerRadius: 4).fill(Theme.surface).frame(height: 10)
+            RoundedRectangle(cornerRadius: 4).fill(Theme.surface).frame(width: 60, height: 8)
+        }
+        .frame(width: width)
+        .phaseAnimator([0.45, 0.9]) { view, opacity in
+            view.opacity(opacity)
+        } animation: { _ in .easeInOut(duration: 0.9) }
+    }
+}
