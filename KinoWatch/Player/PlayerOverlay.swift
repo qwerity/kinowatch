@@ -91,8 +91,8 @@ struct PlayerOverlay: View {
 private struct PlayerSurface: NSViewRepresentable {
     let player: AVPlayer
 
-    func makeNSView(context: Context) -> AVPlayerView {
-        let view = AVPlayerView()
+    func makeNSView(context: Context) -> VideoPlayerView {
+        let view = VideoPlayerView()
         view.player = player
         view.controlsStyle = .floating
         view.allowsPictureInPicturePlayback = true
@@ -101,8 +101,49 @@ private struct PlayerSurface: NSViewRepresentable {
         return view
     }
 
-    func updateNSView(_ view: AVPlayerView, context: Context) {
+    func updateNSView(_ view: VideoPlayerView, context: Context) {
         if view.player !== player { view.player = player }
+    }
+}
+
+/// Keeps the hosting window's resizing locked to the playing video's aspect ratio, so dragging never adds black
+/// bars; the lock follows episode changes and is released when the player closes (the view leaves the window).
+private final class VideoPlayerView: AVPlayerView {
+    private var itemObservation: NSKeyValueObservation?
+    private var sizeObservation: NSKeyValueObservation?
+
+    override var player: AVPlayer? {
+        didSet { observeCurrentItem() }
+    }
+
+    override func viewDidMoveToWindow() {
+        super.viewDidMoveToWindow()
+        applyAspectRatio()
+    }
+
+    override func viewWillMove(toWindow newWindow: NSWindow?) {
+        if newWindow == nil { window?.contentAspectRatio = .zero }
+        super.viewWillMove(toWindow: newWindow)
+    }
+
+    private func observeCurrentItem() {
+        itemObservation = player?.observe(\.currentItem, options: [.initial]) { [weak self] player, _ in
+            let item = player.currentItem
+            Task { @MainActor in self?.observeSize(of: item) }
+        }
+    }
+
+    private func observeSize(of item: AVPlayerItem?) {
+        sizeObservation = item?.observe(\.presentationSize, options: [.initial]) { [weak self] _, _ in
+            Task { @MainActor in self?.applyAspectRatio() }
+        }
+        applyAspectRatio()
+    }
+
+    private func applyAspectRatio() {
+        guard let window else { return }
+        let size = player?.currentItem?.presentationSize ?? .zero
+        window.contentAspectRatio = size.width > 0 && size.height > 0 ? size : .zero
     }
 }
 #endif
