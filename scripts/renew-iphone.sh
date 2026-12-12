@@ -1,12 +1,17 @@
 #!/bin/zsh
 # Re-signs and reinstalls KinoWatch on the iPhone before its free 7-day provisioning profile expires.
-# Run hourly by launchd (see com.example.kinowatch.renew.plist); `--force` renews now regardless of time left.
+# Run hourly by launchd (install with scripts/install-renewal.sh); `--force` renews now regardless of time left.
 # Quietly retries on the next run while the iPhone is unreachable; notifies on success and on real failures.
+# Needs KINO_TEAM_ID, KINO_BUNDLE_ID and KINO_DEVICE_ID, from the environment or the project's .env file.
 
 set -u
 
 readonly PROJECT_DIR=${0:A:h:h}
-readonly DEVICE_ID=<device UDID>
+[[ -r $PROJECT_DIR/.env ]] && { set -a; source "$PROJECT_DIR/.env"; set +a; }
+for var in KINO_TEAM_ID KINO_BUNDLE_ID KINO_DEVICE_ID; do
+    [[ -n ${(P)var:-} ]] || { print -u2 "$var is not set (see .env.example)"; exit 2; }
+done
+readonly DEVICE_ID=$KINO_DEVICE_ID
 readonly APP_ID=$KINO_TEAM_ID.$KINO_BUNDLE_ID
 readonly RENEW_BEFORE=$(( 24 * 3600 ))
 readonly STATE_DIR="$HOME/Library/Application Support/KinoWatchRenew"

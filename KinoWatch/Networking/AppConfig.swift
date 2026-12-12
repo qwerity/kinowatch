@@ -4,7 +4,7 @@ import Foundation
 enum AppConfig {
     static let baseURL = URL(string: "https://kino.watch")!
     static let siteHost = "kino.watch"
-    static let bundleID = "com.example.kinowatch"
+    static let bundleID = Bundle.main.bundleIdentifier ?? "kinowatch"
     static let userAgent =
         "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Safari/605.1.15"
 
