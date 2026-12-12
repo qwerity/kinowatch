@@ -92,6 +92,8 @@ final class PlayerModel {
         let cookies = HTTPCookieStorage.shared.cookies(for: url) ?? []
         let asset = AVURLAsset(url: url, options: [AVURLAssetHTTPCookiesKey: cookies])
         let item = AVPlayerItem(asset: asset)
+        // A minute ahead rides out short network hiccups without stalling playback.
+        item.preferredForwardBufferDuration = 60
         #if os(iOS)
         item.externalMetadata = metadata(for: episode)
         #endif

@@ -108,9 +108,11 @@ private struct PlayerSurface: NSViewRepresentable {
 
 /// Keeps the hosting window's resizing locked to the playing video's aspect ratio, so dragging never adds black
 /// bars; the lock follows episode changes and is released when the player closes (the view leaves the window).
+/// Also makes ← / → skip 15 seconds.
 private final class VideoPlayerView: AVPlayerView {
     private var itemObservation: NSKeyValueObservation?
     private var sizeObservation: NSKeyValueObservation?
+    private var keyMonitor: Any?
 
     override var player: AVPlayer? {
         didSet { observeCurrentItem() }
@@ -119,10 +121,44 @@ private final class VideoPlayerView: AVPlayerView {
     override func viewDidMoveToWindow() {
         super.viewDidMoveToWindow()
         applyAspectRatio()
+        if window != nil, keyMonitor == nil {
+            // A local monitor, because AVPlayerView's internal content view takes the arrows (stepping
+            // frames and pausing) before any override on this view would see them.
+            keyMonitor = NSEvent.addLocalMonitorForEvents(matching: .keyDown) { [weak self] event in
+                MainActor.assumeIsolated { self?.handleSkipKey(event) ?? false } ? nil : event
+            }
+        }
+    }
+
+    /// ← and → jump 15 seconds and keep playing. Returns whether `event` was used.
+    private func handleSkipKey(_ event: NSEvent) -> Bool {
+        let step: Double? = switch event.specialKey {
+        case .leftArrow: -15
+        case .rightArrow: 15
+        default: nil
+        }
+        guard let step, let player, let window, event.window === window,
+              event.modifierFlags.intersection([.command, .option, .control, .shift]).isEmpty,
+              window.firstResponder === window || (window.firstResponder as? NSView)?.isDescendant(of: self) == true
+        else { return false }
+        Self.skip(player, by: step)
+        return true
+    }
+
+    private static func skip(_ player: AVPlayer, by seconds: Double) {
+        let duration = player.currentItem?.duration.seconds ?? .nan
+        var target = max(0, player.currentTime().seconds + seconds)
+        if duration.isFinite { target = min(target, max(0, duration - 1)) }
+        let tolerance = CMTime(seconds: 0.5, preferredTimescale: 600)
+        player.seek(to: CMTime(seconds: target, preferredTimescale: 600), toleranceBefore: tolerance, toleranceAfter: tolerance)
     }
 
     override func viewWillMove(toWindow newWindow: NSWindow?) {
-        if newWindow == nil { window?.contentAspectRatio = .zero }
+        if newWindow == nil {
+            window?.contentAspectRatio = .zero
+            if let keyMonitor { NSEvent.removeMonitor(keyMonitor) }
+            keyMonitor = nil
+        }
         super.viewWillMove(toWindow: newWindow)
     }
 

@@ -89,7 +89,35 @@ actor KinoClient {
         return csrf
     }
 
+    /// Sends a request, retrying reads that hit a transient failure (the site's gateway answering 502/503/504,
+    /// or a dropped connection) with a short backoff. POSTs are sent once: a gateway error doesn't tell
+    /// whether the site already applied the change.
     private func send(_ request: URLRequest) async throws -> Data {
+        let retryDelays: [Duration] = request.httpMethod == "POST" ? [] : [.milliseconds(500), .seconds(1), .seconds(2)]
+        var attempt = 0
+        while true {
+            do {
+                return try await sendOnce(request)
+            } catch where attempt < retryDelays.count && Self.isTransient(error) {
+                try await Task.sleep(for: retryDelays[attempt])
+                attempt += 1
+            }
+        }
+    }
+
+    private static func isTransient(_ error: Error) -> Bool {
+        switch error {
+        case KinoError.http(let code):
+            return [502, 503, 504].contains(code)
+        case let error as URLError:
+            return [.timedOut, .networkConnectionLost, .cannotConnectToHost, .cannotFindHost, .dnsLookupFailed]
+                .contains(error.code)
+        default:
+            return false
+        }
+    }
+
+    private func sendOnce(_ request: URLRequest) async throws -> Data {
         let (data, response) = try await session.data(for: request)
         guard let http = response as? HTTPURLResponse else { throw KinoError.http(-1) }
         if http.statusCode == 401 || http.url?.path.hasPrefix("/user/login") == true {
