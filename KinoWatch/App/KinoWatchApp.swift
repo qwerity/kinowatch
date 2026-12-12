@@ -14,7 +14,8 @@ struct KinoWatchApp: App {
             ContentView()
                 .environment(session)
                 .environment(player)
-                .frame(minWidth: 720, minHeight: 480)
+                // Smaller while playing, so the window can shrink to just the video; it grows back on close.
+                .frame(minWidth: player.isActive ? 480 : 720, minHeight: player.isActive ? 200 : 480)
                 .windowPinned(keepOnTop)
                 #if DEBUG
                 .onAppear { DebugSnapshot.scheduleIfRequested() }
