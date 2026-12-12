@@ -49,10 +49,10 @@ private struct MainTabs: View {
     var body: some View {
         TabView(selection: $selection) {
             Tab("Home", systemImage: "play.house", value: "home") {
-                stack("home", path: $homePath) { HomeScreen(username: username) }
+                stack(path: $homePath) { HomeScreen(username: username) }
             }
             Tab("Watching", systemImage: "eye", value: "watching") {
-                stack("watching") { CatalogScreen(title: "Watching", path: "/watchlist/\(username)") }
+                stack { CatalogScreen(title: "Watching", path: "/watchlist/\(username)") }
             }
             #if os(macOS)
             TabSection("Browse") {
@@ -60,17 +60,17 @@ private struct MainTabs: View {
             }
             #else
             Tab("Browse", systemImage: "square.grid.2x2", value: "browse") {
-                stack("browse") { BrowseScreen() }
+                stack { BrowseScreen() }
             }
             #endif
             Tab("Bookmarks", systemImage: "bookmark", value: "bookmarks") {
-                stack("bookmarks") { BookmarksScreen() }
+                stack { BookmarksScreen() }
             }
             #if os(macOS)
             catalogTab(BrowseScreen.history)
             #else
             Tab(value: "search", role: .search) {
-                stack("search") { SearchScreen(query: $searchQuery) }
+                stack { SearchScreen(query: $searchQuery) }
             }
             #endif
         }
@@ -104,15 +104,14 @@ private struct MainTabs: View {
         #endif
     }
 
-    /// A tab's navigation stack; `tab` is its selection value, `path` an optional external navigation path.
+    /// A tab's navigation stack; `path` is an optional external navigation path.
     @ViewBuilder
     private func stack<Content: View>(
-        _ tab: String,
         path: Binding<[ItemRef]>? = nil,
         @ViewBuilder _ content: () -> Content
     ) -> some View {
         let root = content()
-            .searchResults($searchQuery, isActive: selection == tab)
+            .searchResults($searchQuery)
             .navigationDestination(for: ItemRef.self) { ItemDetailScreen(ref: $0) }
         if let path {
             NavigationStack(path: path) { root }.toolbarSearch($searchQuery)
@@ -125,7 +124,7 @@ private struct MainTabs: View {
     /// A sidebar entry showing one catalog section.
     private func catalogTab(_ section: BrowseScreen.Section) -> some TabContent<String> {
         Tab(section.title, systemImage: section.icon, value: section.path) {
-            stack(section.path) { CatalogScreen(title: section.title, path: section.path) }
+            stack { CatalogScreen(title: section.title, path: section.path) }
         }
     }
     #endif
@@ -172,17 +171,32 @@ private extension View {
         #endif
     }
 
-    /// On the Mac, covers the selected tab's page with results while the window toolbar's search field has text.
-    /// Visited tabs stay alive, so only the selected one shows results, to avoid one search per tab.
-    func searchResults(_ query: Binding<String>, isActive: Bool) -> some View {
+    /// On the Mac, covers the on-screen tab's page with results while the window toolbar's search field has text.
+    func searchResults(_ query: Binding<String>) -> some View {
         #if os(macOS)
-        overlay {
-            if isActive, !query.wrappedValue.isEmpty {
-                SearchScreen(query: query)
-            }
-        }
+        modifier(SearchResultsOverlay(query: query))
         #else
         self
         #endif
     }
 }
+
+#if os(macOS)
+/// Shows search results only while its page is on screen. Visited tabs stay alive, so this avoids one search per
+/// tab; it tracks visibility rather than the tab selection, which macOS can restore without updating the binding.
+private struct SearchResultsOverlay: ViewModifier {
+    @Binding var query: String
+    @State private var isVisible = false
+
+    func body(content: Content) -> some View {
+        content
+            .onAppear { isVisible = true }
+            .onDisappear { isVisible = false }
+            .overlay {
+                if isVisible, !query.isEmpty {
+                    SearchScreen(query: $query)
+                }
+            }
+    }
+}
+#endif
