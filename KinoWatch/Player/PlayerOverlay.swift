@@ -183,7 +183,7 @@ private final class VideoPlayerView: AVPlayerView {
 
     override func viewWillMove(toWindow newWindow: NSWindow?) {
         if newWindow == nil {
-            window?.contentAspectRatio = .zero
+            window.map { Self.lockAspectRatio(of: $0, to: .zero) }
             if let keyMonitor { NSEvent.removeMonitor(keyMonitor) }
             keyMonitor = nil
         }
@@ -206,8 +206,19 @@ private final class VideoPlayerView: AVPlayerView {
 
     private func applyAspectRatio() {
         guard let window else { return }
-        let size = player?.currentItem?.presentationSize ?? .zero
-        window.contentAspectRatio = size.width > 0 && size.height > 0 ? size : .zero
+        Self.lockAspectRatio(of: window, to: player?.currentItem?.presentationSize ?? .zero)
+    }
+
+    /// Locks `window`'s content to `size`'s aspect ratio, or unlocks it when `size` is empty.
+    private static func lockAspectRatio(of window: NSWindow, to size: CGSize) {
+        if size.width > 0, size.height > 0 {
+            window.contentAspectRatio = size
+        } else {
+            // Setting contentAspectRatio zeroes the frame's resize increments, and clearing the ratio leaves them at
+            // zero, so the window could no longer be resized. Apple's documented reset is increments of 1.
+            window.contentAspectRatio = .zero
+            window.resizeIncrements = NSSize(width: 1, height: 1)
+        }
     }
 }
 #endif
