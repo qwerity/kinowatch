@@ -26,7 +26,7 @@ struct CatalogPage: Sendable {
 }
 
 /// Navigation value for opening a title.
-struct ItemRef: Hashable, Sendable {
+struct ItemRef: Hashable, Sendable, Codable {
     let id: Int
     let title: String
     let posterURL: URL?

@@ -36,14 +36,15 @@ private struct MainTabs: View {
     #else
     @State private var showAccount = false
     #endif
-    /// Home navigation; in debug builds `KINO_OPEN_ITEM=<id>` starts with that title open.
+    /// Home navigation. Starts on the page of the last title left unfinished; in debug builds
+    /// `KINO_OPEN_ITEM=<id>` opens that title instead.
     @State private var homePath: [ItemRef] = {
         #if DEBUG
         if let id = ProcessInfo.processInfo.environment["KINO_OPEN_ITEM"].flatMap(Int.init) {
             return [ItemRef(id: id, title: "", posterURL: nil)]
         }
         #endif
-        return []
+        return LastPlayed.load().map { [$0] } ?? []
     }()
 
     var body: some View {

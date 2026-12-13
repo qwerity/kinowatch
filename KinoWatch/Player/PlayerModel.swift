@@ -26,6 +26,7 @@ final class PlayerModel {
     @ObservationIgnored private var rateObservation: NSKeyValueObservation?
     @ObservationIgnored private var lastSentTime: Double?
     @ObservationIgnored private var completedSent = Set<Int>()
+    @ObservationIgnored private var item: ItemRef?
 
     private static let minTimeBeforeSend = 60.0
     private static let minDeltaBetweenSends = 10.0
@@ -52,17 +53,19 @@ final class PlayerModel {
         return parts.isEmpty ? showTitle : "\(showTitle) — \(parts.joined(separator: " "))"
     }
 
-    /// Starts playback of `episodes[startIndex]`, resuming from its saved position.
-    func play(_ episodes: [Episode], startAt startIndex: Int, title: String) {
+    /// Starts playback of `episodes[startIndex]` of `item`, resuming from its saved position.
+    func play(_ episodes: [Episode], startAt startIndex: Int, item: ItemRef) {
         guard episodes.indices.contains(startIndex) else { return }
         flushProgress()
         queue = episodes
         index = startIndex
-        showTitle = title
+        showTitle = item.title
+        self.item = item
         failure = nil
         configureAudioSession()
         load()
         presentationToken += 1
+        LastPlayed.save(item)
     }
 
     func playNext() {
@@ -182,6 +185,8 @@ final class PlayerModel {
     private func markCompleted() {
         guard let mediaId = current?.mediaId, completedSent.insert(mediaId).inserted else { return }
         queue[index].isCompleted = true
+        // The title counts as finished once the last video in the queue is watched.
+        if !hasNext, let item { LastPlayed.clear(itemId: item.id) }
         let repository = repository
         Task {
             do { try await repository.setWatched(mediaId: mediaId, watched: true) }
@@ -225,6 +230,6 @@ extension PlayerModel {
         let fresh = target.season > 0 ? try await repository.episodes(itemId: itemId, season: target.season) : detail.playlist
         let start = fresh.firstIndex { $0.mediaId == target.mediaId } ?? 0
         guard !fresh.isEmpty else { throw KinoError.parse("the stream links") }
-        play(fresh, startAt: start, title: detail.title)
+        play(fresh, startAt: start, item: ItemRef(id: itemId, title: detail.title, posterURL: detail.posterURL))
     }
 }
