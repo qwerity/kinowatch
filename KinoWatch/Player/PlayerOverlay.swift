@@ -7,12 +7,16 @@ import SwiftUI
 /// to the video and pinning.
 struct PlayerOverlay: View {
     @Environment(PlayerModel.self) private var model
-    @AppStorage(WindowPin.storageKey) private var keepOnTop = false
+    /// Not persisted: every launch and every player session starts unpinned.
+    @State private var keepOnTop = false
+    @State private var isFullScreen = false
     @State private var chromeVisible = true
     @State private var lastActivity = Date.now
 
     var body: some View {
-        PlayerSurface(player: model.player)
+        PlayerSurface(player: model.player, isFullScreen: $isFullScreen)
+            // AVPlayerView's full screen is a separate window; a floating window would cover it.
+            .windowPinned(keepOnTop && !isFullScreen)
             .overlay {
                 if let failure = model.failure {
                     ContentUnavailableView("Can't play", systemImage: "exclamationmark.triangle", description: Text(failure))
@@ -90,9 +94,15 @@ struct PlayerOverlay: View {
 
 private struct PlayerSurface: NSViewRepresentable {
     let player: AVPlayer
+    @Binding var isFullScreen: Bool
+
+    func makeCoordinator() -> Coordinator {
+        Coordinator(isFullScreen: $isFullScreen)
+    }
 
     func makeNSView(context: Context) -> VideoPlayerView {
         let view = VideoPlayerView()
+        view.delegate = context.coordinator
         view.player = player
         view.controlsStyle = .floating
         view.allowsPictureInPicturePlayback = true
@@ -103,6 +113,24 @@ private struct PlayerSurface: NSViewRepresentable {
 
     func updateNSView(_ view: VideoPlayerView, context: Context) {
         if view.player !== player { view.player = player }
+    }
+
+    /// Reports AVPlayerView's full screen, which runs in a separate window.
+    final class Coordinator: NSObject, @MainActor AVPlayerViewDelegate {
+        private let isFullScreen: Binding<Bool>
+
+        init(isFullScreen: Binding<Bool>) {
+            self.isFullScreen = isFullScreen
+        }
+
+        // "Will enter" so the window drops its level before the full-screen window animates in.
+        func playerViewWillEnterFullScreen(_ playerView: AVPlayerView) {
+            isFullScreen.wrappedValue = true
+        }
+
+        func playerViewDidExitFullScreen(_ playerView: AVPlayerView) {
+            isFullScreen.wrappedValue = false
+        }
     }
 }
 
