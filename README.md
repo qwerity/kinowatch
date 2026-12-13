@@ -6,7 +6,7 @@ with that session; there is no official API key involved.
 
 - Home with featured titles and shelves; Watching, Bookmarks, History and Browse sections; search.
 - Native playback (AVKit) with resume, progress sync, auto-advance, Picture in Picture and track menus.
-  Mac: plays inside the main window; Window → Keep on Top (⌥⌘T) floats the window.
+  Mac: plays inside the main window; the player bar's pin button floats the window while a video plays.
 - Watchlist, bookmark folders and watched marks sync back to the site.
 
 ## Setup

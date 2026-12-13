@@ -2,13 +2,9 @@
 import AppKit
 import SwiftUI
 
-/// "Keep on Top": floats the main window above other apps' windows while enabled.
-enum WindowPin {
-    static let storageKey = "keepWindowOnTop"
-}
-
 extension View {
-    /// Sets the hosting window's level to floating when `pinned`, normal otherwise.
+    /// Floats the hosting window above other apps' windows while `pinned`; the window returns to the normal
+    /// level when `pinned` turns off or this view leaves the window.
     func windowPinned(_ pinned: Bool) -> some View {
         background(WindowLevelSetter(pinned: pinned))
     }
@@ -37,6 +33,11 @@ private final class WindowLevelView: NSView {
     override func viewDidMoveToWindow() {
         super.viewDidMoveToWindow()
         apply()
+    }
+
+    override func viewWillMove(toWindow newWindow: NSWindow?) {
+        if newWindow == nil { window?.level = .normal }
+        super.viewWillMove(toWindow: newWindow)
     }
 
     private func apply() {
