@@ -68,7 +68,7 @@ final class ItemDetailModel {
             let fresh = try await repository.episodes(itemId: ref.id, season: episode.season)
             let start = fresh.firstIndex { $0.mediaId == episode.mediaId } ?? 0
             guard !fresh.isEmpty else { throw KinoError.parse("the stream links") }
-            player.play(fresh, startAt: start, title: detail.title)
+            player.play(fresh, startAt: start, item: ItemRef(id: ref.id, title: detail.title, posterURL: detail.posterURL ?? ref.posterURL))
         } catch {
             actionError = error.localizedDescription
         }
