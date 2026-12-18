@@ -13,6 +13,8 @@ struct KinoWatchApp: App {
                 .environment(player)
                 // Smaller while playing, so the window can shrink to just the video; it grows back on close.
                 .frame(minWidth: player.isActive ? 480 : 720, minHeight: player.isActive ? 200 : 480)
+                // Tall enough for every sidebar entry.
+                .launchWindowSize(atLeast: CGSize(width: 1000, height: 720))
                 #if DEBUG
                 .onAppear { DebugSnapshot.scheduleIfRequested() }
                 #endif

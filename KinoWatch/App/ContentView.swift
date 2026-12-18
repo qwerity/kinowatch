@@ -46,14 +46,19 @@ private struct MainTabs: View {
         #endif
         return LastPlayed.load().map { [$0] } ?? []
     }()
+    /// Per-tab stack identities; bumping one rebuilds that tab's stack at its root page.
+    @State private var stackIDs: [String: Int] = [:]
+    /// Tabs whose root page is on screen, i.e. nothing is pushed over it. Not observed: it is only read when the
+    /// sidebar is clicked, so keeping it current needn't re-render the tabs.
+    @State private var tabsAtRoot = TabsAtRoot()
 
     var body: some View {
         TabView(selection: $selection) {
             Tab("Home", systemImage: "play.house", value: "home") {
-                stack(path: $homePath) { HomeScreen(username: username) }
+                stack("home", path: $homePath) { HomeScreen(username: username) }
             }
             Tab("Watching", systemImage: "eye", value: "watching") {
-                stack { CatalogScreen(title: "Watching", path: "/watchlist/\(username)") }
+                stack("watching") { CatalogScreen(title: "Watching", path: "/watchlist/\(username)") }
             }
             #if os(macOS)
             TabSection("Browse") {
@@ -61,17 +66,17 @@ private struct MainTabs: View {
             }
             #else
             Tab("Browse", systemImage: "square.grid.2x2", value: "browse") {
-                stack { BrowseScreen() }
+                stack("browse") { BrowseScreen() }
             }
             #endif
             Tab("Bookmarks", systemImage: "bookmark", value: "bookmarks") {
-                stack { BookmarksScreen() }
+                stack("bookmarks") { BookmarksScreen() }
             }
             #if os(macOS)
             catalogTab(BrowseScreen.history)
             #else
             Tab(value: "search", role: .search) {
-                stack { SearchScreen(query: $searchQuery) }
+                stack("search") { SearchScreen(query: $searchQuery) }
             }
             #endif
         }
@@ -79,6 +84,8 @@ private struct MainTabs: View {
         #if os(macOS)
         // One toolbar field serves every tab; a new page starts without the previous page's search.
         .onChange(of: selection) { searchQuery = "" }
+        // The sidebar doesn't report a click on the selected entry through `selection`.
+        .onSidebarReselect { popToRoot(selection) }
         .tabViewSidebarBottomBar {
             Button { showAccount = true } label: {
                 Label(username, systemImage: "person.crop.circle")
@@ -105,27 +112,42 @@ private struct MainTabs: View {
         #endif
     }
 
-    /// A tab's navigation stack; `path` is an optional external navigation path.
+    /// The navigation stack of the tab `tab`; `path` is an optional external navigation path.
     @ViewBuilder
     private func stack<Content: View>(
+        _ tab: String,
         path: Binding<[ItemRef]>? = nil,
         @ViewBuilder _ content: () -> Content
     ) -> some View {
         let root = content()
             .searchResults($searchQuery)
             .navigationDestination(for: ItemRef.self) { ItemDetailScreen(ref: $0) }
-        if let path {
-            NavigationStack(path: path) { root }.toolbarSearch($searchQuery)
-        } else {
-            NavigationStack { root }.toolbarSearch($searchQuery)
+            .onAppear { tabsAtRoot.tabs.insert(tab) }
+            .onDisappear { tabsAtRoot.tabs.remove(tab) }
+        Group {
+            if let path {
+                NavigationStack(path: path) { root }
+            } else {
+                NavigationStack { root }
+            }
         }
+        .toolbarSearch($searchQuery)
+        .id(stackIDs[tab, default: 0])
+    }
+
+    /// Drops everything pushed on `tab`'s stack, if anything is. Rebuilding the stack also covers pages pushed by
+    /// plain `NavigationLink`s, which no path records; Home's path is cleared too, or it would push them back.
+    private func popToRoot(_ tab: String) {
+        guard !tabsAtRoot.tabs.contains(tab) else { return }
+        if tab == "home" { homePath = [] }
+        stackIDs[tab, default: 0] += 1
     }
 
     #if os(macOS)
     /// A sidebar entry showing one catalog section.
     private func catalogTab(_ section: BrowseScreen.Section) -> some TabContent<String> {
         Tab(section.title, systemImage: section.icon, value: section.path) {
-            stack { CatalogScreen(title: section.title, path: section.path) }
+            stack(section.path) { CatalogScreen(title: section.title, path: section.path) }
         }
     }
     #endif
@@ -137,6 +159,11 @@ private struct MainTabs: View {
         presenter.present()
     }
     #endif
+}
+
+/// The set behind `MainTabs.tabsAtRoot`, a reference so that changing it doesn't invalidate the view.
+private final class TabsAtRoot {
+    var tabs: Set<String> = []
 }
 
 /// Sign-in through the site's own login page; the session is picked up once it leaves `/user/*`.

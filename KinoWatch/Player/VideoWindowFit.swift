@@ -6,16 +6,16 @@ import SwiftUI
 enum VideoWindowFit {
     /// Resizes `window` around a video of `videoSize` (its display size, e.g. `AVPlayerItem.presentationSize`).
     ///
-    /// Keeps the current width and top-left corner where possible; grows to honour the window's minimum
-    /// content size and shrinks to fit the screen, always preserving the video's aspect ratio.
+    /// Keeps the current width (or `contentWidth` when given) and the top-left corner where possible; grows to honour
+    /// the window's minimum content size and shrinks to fit the screen, always preserving the video's aspect ratio.
     /// Does nothing in full screen or before the video's size is known.
     @MainActor
-    static func fit(_ window: NSWindow, to videoSize: CGSize) {
+    static func fit(_ window: NSWindow, to videoSize: CGSize, contentWidth: CGFloat? = nil) {
         guard videoSize.width > 0, videoSize.height > 0, !window.styleMask.contains(.fullScreen),
               let screen = window.screen ?? NSScreen.main
         else { return }
 
-        let width = window.contentRect(forFrameRect: window.frame).width
+        let width = contentWidth ?? window.contentRect(forFrameRect: window.frame).width
         let base = CGSize(width: width, height: width * videoSize.height / videoSize.width)
         let minimum = window.contentMinSize
         let chrome = window.frameRect(forContentRect: .zero).size
@@ -31,7 +31,7 @@ enum VideoWindowFit {
     }
 
     /// Moves `frame` (not resizing it) so it lies inside `bounds`.
-    private static func constrained(_ frame: CGRect, to bounds: CGRect) -> CGRect {
+    static func constrained(_ frame: CGRect, to bounds: CGRect) -> CGRect {
         var frame = frame
         frame.origin.x = min(max(frame.minX, bounds.minX), bounds.maxX - frame.width)
         frame.origin.y = min(max(frame.minY, bounds.minY), bounds.maxY - frame.height)

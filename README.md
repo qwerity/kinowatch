@@ -5,8 +5,9 @@ It signs in through the site's own login page, then reads the same pages and end
 with that session; there is no official API key involved.
 
 - Home with featured titles and shelves; Watching, Bookmarks, History and Browse sections; search.
-- Native playback (AVKit) with resume, progress sync, auto-advance, Picture in Picture and track menus.
-  Mac: plays inside the main window; the player bar's pin button floats the window while a video plays.
+- Native playback (AVKit) with resume, progress sync, auto-advance, Picture in Picture (iPhone) and track menus.
+  Mac: plays inside the main window with its own auto-hiding bars; the bottom bar shrinks the window to a small
+  player, and the top bar's pin button floats the window while a video plays.
 - Watchlist, bookmark folders and watched marks sync back to the site.
 
 ## Setup
