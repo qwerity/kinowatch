@@ -60,8 +60,8 @@ final class VideoLayerView: NSView {
     var onPointerActivity: (() -> Void)?
 
     private let playerLayer = AVPlayerLayer()
-    /// The content width before the window was made small, to go back to.
-    private var widthBeforeSmall: CGFloat?
+    /// The content size before the window was made small, to go back to.
+    private var sizeBeforeSmall: CGSize?
     private var itemObservation: NSKeyValueObservation?
     private var sizeObservation: NSKeyValueObservation?
     private var keyMonitor: Any?
@@ -115,13 +115,13 @@ final class VideoLayerView: NSView {
     func toggleSmallWindow() -> Bool {
         guard let window, !window.styleMask.contains(.fullScreen),
               let size = player?.currentItem?.presentationSize, size.width > 0, size.height > 0
-        else { return widthBeforeSmall != nil }
-        if let width = widthBeforeSmall {
-            widthBeforeSmall = nil
-            VideoWindowFit.fit(window, to: size, contentWidth: width)
+        else { return sizeBeforeSmall != nil }
+        if let earlier = sizeBeforeSmall {
+            sizeBeforeSmall = nil
+            VideoWindowFit.fit(window, to: size, contentWidth: earlier.width)
             return false
         }
-        widthBeforeSmall = window.contentRect(forFrameRect: window.frame).width
+        sizeBeforeSmall = window.contentRect(forFrameRect: window.frame).size
         VideoWindowFit.fit(window, to: size, contentWidth: window.contentMinSize.width)
         return true
     }
@@ -152,10 +152,25 @@ final class VideoLayerView: NSView {
             keyMonitor = nil
             fullScreenObservers.forEach(NotificationCenter.default.removeObserver)
             fullScreenObservers = []
+            if let window, let size = sizeBeforeSmall { Self.restore(window, toContentSize: size) }
+            sizeBeforeSmall = nil
             if enteredFullScreen, let window, window.styleMask.contains(.fullScreen) { window.toggleFullScreen(nil) }
             enteredFullScreen = false
         }
         super.viewWillMove(toWindow: newWindow)
+    }
+
+    /// Gives `window` back the content size it had before it was made small, once it is out of full screen.
+    private static func restore(_ window: NSWindow, toContentSize size: CGSize) {
+        let isFullScreen = window.styleMask.contains(.fullScreen)
+        // Deferred either way: the page behind the player needs its own minimum size back first.
+        Task { @MainActor in
+            if isFullScreen {
+                let exits = NotificationCenter.default.notifications(named: NSWindow.didExitFullScreenNotification, object: window)
+                for await _ in exits.map({ _ in () }) { break }
+            }
+            VideoWindowFit.resize(window, toContentSize: size)
+        }
     }
 
     private func observeFullScreen(of window: NSWindow) {

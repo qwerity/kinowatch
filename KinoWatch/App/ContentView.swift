@@ -121,7 +121,7 @@ private struct MainTabs: View {
     ) -> some View {
         let root = content()
             .searchResults($searchQuery)
-            .navigationDestination(for: ItemRef.self) { ItemDetailScreen(ref: $0) }
+            .navigationDestination(for: ItemRef.self) { ItemDetailScreen(ref: $0).pageSearch() }
             .onAppear { tabsAtRoot.tabs.insert(tab) }
             .onDisappear { tabsAtRoot.tabs.remove(tab) }
         Group {
@@ -199,6 +199,16 @@ private extension View {
         #endif
     }
 
+    /// On the Mac, gives a pushed page its own toolbar search. The text isn't shared with the tab's root page, so a
+    /// title opened from the results starts with an empty field instead of being covered by them.
+    func pageSearch() -> some View {
+        #if os(macOS)
+        modifier(PageSearch())
+        #else
+        self
+        #endif
+    }
+
     /// On the Mac, covers the on-screen tab's page with results while the window toolbar's search field has text.
     func searchResults(_ query: Binding<String>) -> some View {
         #if os(macOS)
@@ -210,6 +220,17 @@ private extension View {
 }
 
 #if os(macOS)
+/// Search for one pushed page; see `pageSearch()`.
+private struct PageSearch: ViewModifier {
+    @State private var query = ""
+
+    func body(content: Content) -> some View {
+        content
+            .searchResults($query)
+            .toolbarSearch($query)
+    }
+}
+
 /// Shows search results only while its page is on screen. Visited tabs stay alive, so this avoids one search per
 /// tab; it tracks visibility rather than the tab selection, which macOS can restore without updating the binding.
 private struct SearchResultsOverlay: ViewModifier {

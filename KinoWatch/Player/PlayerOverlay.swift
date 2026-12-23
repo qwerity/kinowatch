@@ -22,6 +22,10 @@ struct PlayerOverlay: View {
             .overlay {
                 if let failure = model.failure {
                     ContentUnavailableView("Can't play", systemImage: "exclamationmark.triangle", description: Text(failure))
+                } else if model.isBuffering {
+                    ProgressView()
+                        .controlSize(.large)
+                        .allowsHitTesting(false)
                 }
             }
             .overlay(alignment: .top) {

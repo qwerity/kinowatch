@@ -14,6 +14,8 @@ final class PlayerModel {
     private(set) var index = 0
     private(set) var showTitle = ""
     private(set) var failure: String?
+    /// Whether playback is waiting for data (starting up or rebuffering).
+    private(set) var isBuffering = false
     /// Incremented on every `play` call so the UI knows to present the player.
     private(set) var presentationToken = 0
 
@@ -38,6 +40,7 @@ final class PlayerModel {
         rateObservation = player.observe(\.timeControlStatus, options: [.new]) { [weak self] player, _ in
             MainActor.assumeIsolated {
                 if player.timeControlStatus == .paused { self?.flushProgress() }
+                self?.isBuffering = player.timeControlStatus == .waitingToPlayAtSpecifiedRate
             }
         }
     }

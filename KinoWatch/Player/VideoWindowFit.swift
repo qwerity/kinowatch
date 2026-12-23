@@ -23,8 +23,13 @@ enum VideoWindowFit {
         let shrink = min(1, (screen.visibleFrame.width - chrome.width) / (base.width * grow),
                          (screen.visibleFrame.height - chrome.height) / (base.height * grow))
         let scale = grow * shrink
-        let size = CGSize(width: (base.width * scale).rounded(), height: (base.height * scale).rounded())
+        resize(window, toContentSize: CGSize(width: (base.width * scale).rounded(), height: (base.height * scale).rounded()))
+    }
 
+    /// Resizes `window`'s content to `size`, keeping its top-left corner where the screen allows.
+    @MainActor
+    static func resize(_ window: NSWindow, toContentSize size: CGSize) {
+        guard let screen = window.screen ?? NSScreen.main else { return }
         var frame = window.frameRect(forContentRect: CGRect(origin: .zero, size: size))
         frame.origin = CGPoint(x: window.frame.minX, y: window.frame.maxY - frame.height)
         window.setFrame(constrained(frame, to: screen.visibleFrame), display: true, animate: true)
