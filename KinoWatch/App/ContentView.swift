@@ -38,13 +38,13 @@ private struct MainTabs: View {
     #endif
     /// Home navigation. Starts on the page of the last title left unfinished; in debug builds
     /// `KINO_OPEN_ITEM=<id>` opens that title instead.
-    @State private var homePath: [ItemRef] = {
+    @State private var homePath: NavigationPath = {
         #if DEBUG
         if let id = ProcessInfo.processInfo.environment["KINO_OPEN_ITEM"].flatMap(Int.init) {
-            return [ItemRef(id: id, title: "", posterURL: nil)]
+            return NavigationPath([ItemRef(id: id, title: "", posterURL: nil)])
         }
         #endif
-        return LastPlayed.load().map { [$0] } ?? []
+        return NavigationPath(LastPlayed.load().map { [$0] } ?? [])
     }()
     /// Per-tab stack identities; bumping one rebuilds that tab's stack at its root page.
     @State private var stackIDs: [String: Int] = [:]
@@ -125,12 +125,17 @@ private struct MainTabs: View {
     @ViewBuilder
     private func stack<Content: View>(
         _ tab: String,
-        path: Binding<[ItemRef]>? = nil,
+        path: Binding<NavigationPath>? = nil,
         @ViewBuilder _ content: () -> Content
     ) -> some View {
         let root = content()
             .searchResults($searchQuery)
+            // Every page that leads to a title is pushed by value: links to titles do nothing on a page
+            // pushed by a `NavigationLink` with its own destination view.
             .navigationDestination(for: ItemRef.self) { ItemDetailScreen(ref: $0).pageSearch() }
+            .navigationDestination(for: CatalogRef.self) { CatalogScreen(title: $0.title, path: $0.path) }
+            .navigationDestination(for: StudioGroup.self) { StudiosScreen(group: $0) }
+            .navigationDestination(for: Studio.self) { StudioScreen(studio: $0) }
             .onAppear { tabsAtRoot.tabs.insert(tab) }
             .onDisappear { tabsAtRoot.tabs.remove(tab) }
         Group {
@@ -144,11 +149,11 @@ private struct MainTabs: View {
         .id(stackIDs[tab, default: 0])
     }
 
-    /// Drops everything pushed on `tab`'s stack, if anything is. Rebuilding the stack also covers pages pushed by
-    /// plain `NavigationLink`s, which no path records; Home's path is cleared too, or it would push them back.
+    /// Drops everything pushed on `tab`'s stack, if anything is. Rebuilding the stack covers the tabs
+    /// that keep no path; Home's path is cleared too, or it would push its pages back.
     private func popToRoot(_ tab: String) {
         guard !tabsAtRoot.tabs.contains(tab) else { return }
-        if tab == "home" { homePath = [] }
+        if tab == "home" { homePath = NavigationPath() }
         stackIDs[tab, default: 0] += 1
     }
 

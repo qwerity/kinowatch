@@ -10,7 +10,7 @@ struct StudiosScreen: View {
         ScrollView {
             LazyVGrid(columns: columns, spacing: 18) {
                 ForEach(group.studios) { studio in
-                    NavigationLink { StudioScreen(studio: studio) } label: { tile(studio) }
+                    NavigationLink(value: studio) { tile(studio) }
                         .buttonStyle(.plain)
                 }
             }

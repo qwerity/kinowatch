@@ -50,7 +50,7 @@ struct Studio: Identifiable, Hashable, Sendable {
 }
 
 /// A set of studios with its own page: a sidebar entry on the Mac, a Browse tile on iOS.
-struct StudioGroup: Identifiable, Sendable {
+struct StudioGroup: Identifiable, Hashable, Sendable {
     let title: String
     let icon: String
     let studios: [Studio]

@@ -8,7 +8,7 @@ struct PosterShelf: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
-            SectionHeader(title: title, destination: CatalogScreen(title: title, path: path))
+            SectionHeader(title: title, path: path)
             ScrollView(.horizontal) {
                 LazyHStack(alignment: .top, spacing: 14) {
                     switch state {

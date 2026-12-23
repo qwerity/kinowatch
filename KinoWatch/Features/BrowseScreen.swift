@@ -37,9 +37,7 @@ struct BrowseScreen: View {
         ScrollView {
             LazyVGrid(columns: columns, spacing: 14) {
                 ForEach(Self.tiles) { section in
-                    NavigationLink {
-                        CatalogScreen(title: section.title, path: section.path)
-                    } label: {
+                    NavigationLink(value: CatalogRef(title: section.title, path: section.path)) {
                         tile(section)
                     }
                     .buttonStyle(.plain)
@@ -59,7 +57,7 @@ struct BrowseScreen: View {
             SectionHeader(title: "Productions")
             LazyVGrid(columns: columns, spacing: 14) {
                 ForEach(StudioGroup.all) { group in
-                    NavigationLink { StudiosScreen(group: group) } label: {
+                    NavigationLink(value: group) {
                         tile(Section(title: group.title, path: group.id, icon: group.icon, colors: [.indigo, .purple]))
                     }
                     .buttonStyle(.plain)

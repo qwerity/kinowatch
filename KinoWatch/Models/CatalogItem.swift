@@ -25,6 +25,13 @@ struct CatalogPage: Sendable {
     let nextPath: String?
 }
 
+/// Navigation value for a catalog listing: a site section, a bookmark folder or a Home row.
+struct CatalogRef: Identifiable, Hashable, Sendable {
+    let title: String
+    let path: String
+    var id: String { path }
+}
+
 /// Navigation value for opening a title.
 struct ItemRef: Hashable, Sendable, Codable {
     let id: Int

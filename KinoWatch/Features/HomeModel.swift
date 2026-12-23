@@ -5,13 +5,7 @@ import SwiftUI
 @MainActor
 @Observable
 final class HomeModel {
-    struct ShelfSpec: Identifiable, Hashable {
-        let title: String
-        let path: String
-        var id: String { path }
-    }
-
-    let shelves: [ShelfSpec]
+    let shelves: [CatalogRef]
     private(set) var states: [String: ShelfState] = [:]
     private(set) var hasLoaded = false
     @ObservationIgnored private let repository: any KinoRepository
@@ -21,16 +15,16 @@ final class HomeModel {
         self.repository = repository
         watchlistPath = "/watchlist/\(username)"
         shelves = [
-            ShelfSpec(title: "Watching", path: "/watchlist/\(username)"),
-            ShelfSpec(title: "New Episodes", path: "/media/new-serial-episodes"),
-            ShelfSpec(title: "Recently Watched", path: "/history"),
-            ShelfSpec(title: "New Releases", path: "/popular"),
-            ShelfSpec(title: "Movies", path: "/movie"),
-            ShelfSpec(title: "Series", path: "/serial"),
+            CatalogRef(title: "Watching", path: "/watchlist/\(username)"),
+            CatalogRef(title: "New Episodes", path: "/media/new-serial-episodes"),
+            CatalogRef(title: "Recently Watched", path: "/history"),
+            CatalogRef(title: "New Releases", path: "/popular"),
+            CatalogRef(title: "Movies", path: "/movie"),
+            CatalogRef(title: "Series", path: "/serial"),
         ]
     }
 
-    func state(for shelf: ShelfSpec) -> ShelfState { states[shelf.path] ?? .loading }
+    func state(for shelf: CatalogRef) -> ShelfState { states[shelf.path] ?? .loading }
 
     /// Featured titles: watched shows with new episodes first, then the rest of the watchlist.
     var featured: [CatalogItem] {

@@ -53,16 +53,15 @@ struct ErrorStateView: View {
 }
 
 /// Section header with an optional "See All" link.
-struct SectionHeader<Destination: View>: View {
+struct SectionHeader: View {
     let title: String
-    var destination: Destination?
+    /// Catalog path behind "See All".
+    var path: String?
 
     var body: some View {
         HStack(alignment: .firstTextBaseline) {
-            if let destination {
-                NavigationLink {
-                    destination
-                } label: {
+            if let path {
+                NavigationLink(value: CatalogRef(title: title, path: path)) {
                     HStack(spacing: 4) {
                         Text(title)
                         Image(systemName: "chevron.right")
@@ -78,13 +77,6 @@ struct SectionHeader<Destination: View>: View {
         }
         .font(.title3.bold())
         .padding(.horizontal, Theme.pagePadding)
-    }
-}
-
-extension SectionHeader where Destination == EmptyView {
-    init(title: String) {
-        self.title = title
-        self.destination = nil
     }
 }
 

@@ -15,9 +15,7 @@ struct BookmarksScreen: View {
         ScrollView {
             LazyVGrid(columns: columns, spacing: 14) {
                 ForEach(Array(folders.enumerated()), id: \.element.id) { index, folder in
-                    NavigationLink {
-                        CatalogScreen(title: folder.title, path: "/favorites/view?id=\(folder.id)")
-                    } label: {
+                    NavigationLink(value: CatalogRef(title: folder.title, path: "/favorites/view?id=\(folder.id)")) {
                         tile(folder, colors: palette[index % palette.count])
                     }
                     .buttonStyle(.plain)
