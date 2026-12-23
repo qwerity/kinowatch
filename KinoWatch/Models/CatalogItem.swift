@@ -14,6 +14,8 @@ struct CatalogItem: Identifiable, Hashable, Sendable, Codable {
     let isWatched: Bool
     let imdbRating: String?
     let kinopoiskRating: String?
+    /// Release date, e.g. `2025-09-29`, where the list came with one; see `ReleaseDates` for the others.
+    var releaseDate: String? = nil
 
     var ref: ItemRef { ItemRef(id: id, title: title, posterURL: posterURL) }
 }

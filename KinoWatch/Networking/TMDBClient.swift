@@ -27,6 +27,8 @@ struct TMDBTitle: Sendable {
     let imdbNumber: Int?
     /// Titles to search for, best first.
     let searchTitles: [String]
+    /// Release or first air date, e.g. `2025-09-29`.
+    let releaseDate: String?
 }
 
 /// Read-only access to TMDB. Uses its own session, so kino.watch cookies and headers are never sent there.
@@ -73,8 +75,16 @@ struct TMDBClient: Sendable {
         var seen = Set<String>()
         return TMDBTitle(
             imdbNumber: details.external_ids?.imdb_id.flatMap { Int($0.dropFirst(2)) },
-            searchTitles: candidates.compactMap { $0 }.filter { !$0.isEmpty && seen.insert($0.lowercased()).inserted }
+            searchTitles: candidates.compactMap { $0 }.filter { !$0.isEmpty && seen.insert($0.lowercased()).inserted },
+            releaseDate: details.date
         )
+    }
+
+    /// The release or first air date (e.g. `2025-09-29`) of the title with an IMDb number.
+    func releaseDate(imdbNumber: Int) async throws -> String? {
+        let id = String(format: "tt%07ld", imdbNumber)
+        let found = try await get(Found.self, "find/\(id)", ["external_source": "imdb_id"])
+        return (found.movie_results + found.tv_results).compactMap(\.date).first
     }
 
     private func discover(
@@ -89,6 +99,8 @@ struct TMDBClient: Sendable {
         case .newest:
             query["sort_by"] = "\(date).desc"
             query["\(date).lte"] = Date.now.formatted(.iso8601.year().month().day())
+            // Titles nobody has voted for are hardly ever on kino.watch, and there are enough to end the list early.
+            query["vote_count.gte"] = "1"
         case .rating:
             query["sort_by"] = "vote_average.desc"
             query["vote_count.gte"] = String(NetflixMovies.minimumRatingVotes)
@@ -122,6 +134,11 @@ struct TMDBClient: Sendable {
         let total_pages: Int
     }
 
+    private struct Found: Decodable {
+        let movie_results: [Details]
+        let tv_results: [Details]
+    }
+
     private struct Details: Decodable {
         struct ExternalIDs: Decodable { let imdb_id: String? }
         struct Translations: Decodable { let translations: [Translation] }
@@ -134,6 +151,9 @@ struct TMDBClient: Sendable {
         let name: String?
         let original_title: String?
         let original_name: String?
+        let release_date: String?
+        let first_air_date: String?
+        var date: String? { [release_date, first_air_date].compactMap { $0 }.first { !$0.isEmpty } }
         let external_ids: ExternalIDs?
         let translations: Translations?
     }

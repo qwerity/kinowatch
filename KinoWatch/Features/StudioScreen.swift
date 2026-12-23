@@ -6,7 +6,7 @@ import SwiftUI
 @Observable
 final class StudioModel {
     /// Titles looked up at once; keeps the load on the site low.
-    private static let batchSize = 4
+    private static let batchSize = 8
     /// Posters to add per load.
     private static let loadSize = 16
     /// Titles in a row missing from the site after which the rest of the list is skipped.
@@ -15,7 +15,7 @@ final class StudioModel {
     /// What the screen should be showing; each change is one more `load()`.
     struct Request: Hashable {
         var media: StudioMedia
-        var sort = StudioSort.popular
+        var sort = StudioSort.newest
         var loads = 1
     }
 

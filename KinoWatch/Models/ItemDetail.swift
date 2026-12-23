@@ -20,6 +20,8 @@ struct ItemDetail: Sendable {
     /// Number in the page's IMDb link (`tt0944947` → 944947).
     var imdbNumber: Int? = nil
 
+    /// Release year, from the header.
+    var year: String? { chips.first { $0.count == 4 && Int($0) != nil } }
     var isSeries: Bool { seasons.contains { $0.number > 0 } }
 }
 

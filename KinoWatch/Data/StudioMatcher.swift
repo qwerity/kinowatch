@@ -65,7 +65,9 @@ actor StudioMatcher {
                 guard checked.count < Self.maxChecks else { return nil }
                 checked.insert(candidate.id)
                 do {
-                    if try await repository.item(id: candidate.id).imdbNumber == imdb { return Self.listed(candidate) }
+                    if try await repository.item(id: candidate.id).imdbNumber == imdb {
+                        return Self.listed(candidate, releaseDate: title.releaseDate)
+                    }
                 } catch KinoError.http(let code) where code == 403 || code == 404 {
                     // The site refuses some of the pages its search lists; that rules out one candidate, not the list.
                     continue
@@ -89,12 +91,13 @@ actor StudioMatcher {
             .joined(separator: " ")
     }
 
-    /// `item` without its watched mark, which would go stale on disk.
-    private static func listed(_ item: CatalogItem) -> CatalogItem {
+    /// `item` with its release date and without its watched mark, which would go stale on disk.
+    private static func listed(_ item: CatalogItem, releaseDate: String?) -> CatalogItem {
         CatalogItem(
             id: item.id, path: item.path, title: item.title, originalTitle: item.originalTitle,
             posterURL: item.posterURL, newEpisodes: nil, flags: item.flags, typeLabel: item.typeLabel, plot: nil,
-            isWatched: false, imdbRating: item.imdbRating, kinopoiskRating: item.kinopoiskRating
+            isWatched: false, imdbRating: item.imdbRating, kinopoiskRating: item.kinopoiskRating,
+            releaseDate: releaseDate
         )
     }
 

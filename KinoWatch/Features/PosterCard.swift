@@ -1,9 +1,10 @@
 import SwiftUI
 
-/// Poster tile: 2:3 artwork with new-episode badge, watched mark and ratings, title below.
+/// Poster tile: 2:3 artwork with new-episode badge, watched mark and ratings, title and release date below.
 struct PosterCard: View {
     let item: CatalogItem
     var width: CGFloat? = nil
+    @State private var releaseDate: String?
 
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
@@ -23,15 +24,21 @@ struct PosterCard: View {
                     .font(.footnote.weight(.semibold))
                     .foregroundStyle(.primary)
                     .lineLimit(1)
-                Text(item.originalTitle ?? item.typeLabel ?? " ")
-                    .font(.caption2)
-                    .foregroundStyle(.secondary)
-                    .lineLimit(1)
+                Group {
+                    Text(item.originalTitle ?? item.typeLabel ?? " ")
+                    Text((item.releaseDate ?? releaseDate).map(ReleaseDates.label) ?? " ")
+                }
+                .font(.caption2)
+                .foregroundStyle(.secondary)
+                .lineLimit(1)
             }
         }
         .frame(width: width)
         .contentShape(Rectangle())
         .accessibilityElement(children: .combine)
+        .task(id: item.id) {
+            if item.releaseDate == nil { releaseDate = await ReleaseDates.shared.date(for: item.id) }
+        }
     }
 
     @ViewBuilder private var badge: some View {
