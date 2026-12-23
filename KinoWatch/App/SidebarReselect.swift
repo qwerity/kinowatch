@@ -53,8 +53,9 @@ private final class SidebarReselectView: NSView {
         else { return }
         var view: NSView? = hit
         while let current = view {
-            if let row = current as? NSTableRowView {
-                guard row.isSelected, row.enclosingScrollView?.documentView is NSOutlineView else { return }
+            if let sidebar = current as? NSOutlineView {
+                let row = sidebar.row(at: sidebar.convert(event.locationInWindow, from: nil))
+                guard row >= 0, sidebar.isRowSelected(row) else { return }
                 DispatchQueue.main.async { [weak self] in self?.action?() }
                 return
             }
