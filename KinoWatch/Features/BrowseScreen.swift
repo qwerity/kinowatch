@@ -47,9 +47,27 @@ struct BrowseScreen: View {
             }
             .padding(.horizontal, Theme.pagePadding)
             .padding(.vertical, 12)
+            if TMDBClient.shared != nil { productions }
         }
         .background(Theme.background)
         .navigationTitle("Browse")
+    }
+
+    /// Networks and studios; the Mac sidebar lists these groups in their own section.
+    private var productions: some View {
+        VStack(alignment: .leading, spacing: 14) {
+            SectionHeader(title: "Productions")
+            LazyVGrid(columns: columns, spacing: 14) {
+                ForEach(StudioGroup.all) { group in
+                    NavigationLink { StudiosScreen(group: group) } label: {
+                        tile(Section(title: group.title, path: group.id, icon: group.icon, colors: [.indigo, .purple]))
+                    }
+                    .buttonStyle(.plain)
+                }
+            }
+            .padding(.horizontal, Theme.pagePadding)
+        }
+        .padding(.vertical, 12)
     }
 
     private func tile(_ section: Section) -> some View {

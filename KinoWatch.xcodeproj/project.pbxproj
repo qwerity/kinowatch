@@ -19,6 +19,7 @@
 			isa = PBXFileSystemSynchronizedBuildFileExceptionSet;
 			membershipExceptions = (
 				"Info-iOS.plist",
+				"Info-macOS.plist",
 			);
 			target = AA0000000000000000000020 /* KinoWatch */;
 		};
@@ -256,6 +257,7 @@
 				ENABLE_PREVIEWS = YES;
 				GENERATE_INFOPLIST_FILE = YES;
 				"INFOPLIST_FILE[sdk=iphone*]" = "KinoWatch/Info-iOS.plist";
+				"INFOPLIST_FILE[sdk=macosx*]" = "KinoWatch/Info-macOS.plist";
 				INFOPLIST_KEY_CFBundleDisplayName = kino.watch;
 				INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.entertainment";
 				"INFOPLIST_KEY_UIApplicationSceneManifest_Generation[sdk=iphone*]" = YES;
@@ -294,6 +296,7 @@
 				ENABLE_PREVIEWS = YES;
 				GENERATE_INFOPLIST_FILE = YES;
 				"INFOPLIST_FILE[sdk=iphone*]" = "KinoWatch/Info-iOS.plist";
+				"INFOPLIST_FILE[sdk=macosx*]" = "KinoWatch/Info-macOS.plist";
 				INFOPLIST_KEY_CFBundleDisplayName = kino.watch;
 				INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.entertainment";
 				"INFOPLIST_KEY_UIApplicationSceneManifest_Generation[sdk=iphone*]" = YES;

@@ -17,6 +17,8 @@ struct ItemDetail: Sendable {
     /// Watchlist ("Я смотрю") state; `nil` when the page offers no watchlist button.
     var isSubscribed: Bool?
     var folders: [FolderMembership]
+    /// Number in the page's IMDb link (`tt0944947` → 944947).
+    var imdbNumber: Int? = nil
 
     var isSeries: Bool { seasons.contains { $0.number > 0 } }
 }

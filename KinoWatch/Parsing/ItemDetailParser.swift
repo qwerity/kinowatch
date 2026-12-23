@@ -25,7 +25,10 @@ enum ItemDetailParser {
             playlist: playlist,
             startIndex: min(max(startIndex, 0), max(playlist.count - 1, 0)),
             isSubscribed: try doc.select("[data-kp-watchlist]").first().map { try $0.attr("data-subscribed") == "1" },
-            folders: try folders(doc)
+            folders: try folders(doc),
+            imdbNumber: try doc.select("a[href*=imdb.com/title/]").first()
+                .flatMap { SiteParser.firstCapture(#"/title/tt(\d+)"#, in: try $0.attr("href")) }
+                .flatMap(Int.init)
         )
     }
 

@@ -134,6 +134,8 @@ struct CatalogScreen: View {
 struct PosterGrid: View {
     let items: [CatalogItem]
     var isLoading = false
+    /// Shows placeholders after the last item while more are being fetched.
+    var isLoadingMore = false
     var onAppear: (CatalogItem) -> Void = { _ in }
 
     private let columns = [
@@ -152,6 +154,9 @@ struct PosterGrid: View {
                     }
                     .buttonStyle(.plain)
                     .onAppear { onAppear(item) }
+                }
+                if isLoadingMore && !items.isEmpty {
+                    ForEach(0..<4, id: \.self) { _ in PosterSkeleton() }
                 }
             }
             .padding(.horizontal, Theme.pagePadding)

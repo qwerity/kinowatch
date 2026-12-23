@@ -64,6 +64,15 @@ private struct MainTabs: View {
             TabSection("Browse") {
                 ForEach(BrowseScreen.categories) { catalogTab($0) }
             }
+            if TMDBClient.shared != nil {
+                TabSection("Productions") {
+                    ForEach(StudioGroup.all) { group in
+                        Tab(group.title, systemImage: group.icon, value: "studios/\(group.id)") {
+                            stack("studios/\(group.id)") { StudiosScreen(group: group) }
+                        }
+                    }
+                }
+            }
             #else
             Tab("Browse", systemImage: "square.grid.2x2", value: "browse") {
                 stack("browse") { BrowseScreen() }

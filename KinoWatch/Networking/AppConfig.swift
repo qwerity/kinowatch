@@ -5,6 +5,11 @@ enum AppConfig {
     static let baseURL = URL(string: "https://kino.watch")!
     static let siteHost = "kino.watch"
     static let bundleID = Bundle.main.bundleIdentifier ?? "kinowatch"
+    /// TMDB API key from the `TMDB_API_KEY` build setting; `nil` when the app was built without one.
+    static let tmdbAPIKey: String? = {
+        let key = Bundle.main.object(forInfoDictionaryKey: "TMDBAPIKey") as? String ?? ""
+        return key.isEmpty ? nil : key
+    }()
     static let userAgent =
         "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Safari/605.1.15"
 

@@ -1,7 +1,7 @@
 import Foundation
 
 /// A title as shown in any list on the site (poster grid or row list).
-struct CatalogItem: Identifiable, Hashable, Sendable {
+struct CatalogItem: Identifiable, Hashable, Sendable, Codable {
     let id: Int
     let path: String
     let title: String

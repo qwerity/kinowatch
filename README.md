@@ -8,6 +8,9 @@ with that session; there is no official API key involved.
 - Native playback (AVKit) with resume, progress sync, auto-advance, Picture in Picture (iPhone) and track menus.
   Mac: plays inside the main window with its own auto-hiding bars; the bottom bar shrinks the window to a small
   player, and the top bar's pin button floats the window while a video plays.
+- Productions: series and movies by network or film studio. The lists come from TMDB; each title is looked up on kino.watch
+  and confirmed by IMDb ID, and titles without a match are left out. Netflix movies come from a bundled list, refreshed
+  with `python3 scripts/update-netflix-movies.py`.
 - Watchlist, bookmark folders and watched marks sync back to the site.
 
 ## Setup
@@ -18,6 +21,7 @@ Signing settings come from environment variables, so nothing personal lives in t
 | `KINO_TEAM_ID` | Your Apple Developer Team ID (a free Personal Team works) |
 | `KINO_BUNDLE_ID` | A bundle identifier unique to you, e.g. `com.yourname.kinowatch` (default `com.example.kinowatch`) |
 | `KINO_DEVICE_ID` | Your iPhone's UDID, from `xcrun devicectl list devices` (iPhone scripts only) |
+| `TMDB_API_KEY` | Optional [TMDB](https://www.themoviedb.org/settings/api) API key (v3) for Productions; it is embedded in the built app |
 
 Copy `.env.example` to `.env` (git-ignored), fill it in, and load it into the shell before building:
 ```sh
