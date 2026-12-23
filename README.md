@@ -43,12 +43,6 @@ xcrun devicectl device install app --device "$KINO_DEVICE_ID" build/Build/Produc
 First launch: Settings → General → VPN & Device Management → trust the developer certificate.
 With a free Apple ID the install expires after 7 days; a paid Apple Developer account extends it to a year.
 
-### Automatic renewal (free Apple ID)
-`scripts/install-renewal.sh` installs an hourly launchd job running `scripts/renew-iphone.sh`. Within 24 hours of
-expiry it rebuilds with a fresh 7-day profile and reinstalls on the iPhone, with a Mac notification on success,
-on failure, or when the iPhone can't be reached. It runs while you're logged in and the iPhone is on USB or the
-same Wi-Fi. `scripts/renew-iphone.sh --force` renews immediately. Log: `~/Library/Logs/KinoWatchRenew.log`.
-
 ## Debug aids (Debug builds)
 - `KINO_DEMO=1` — offline sample data.
 - `KINO_OPEN_ITEM=<id>` — start on a title page.

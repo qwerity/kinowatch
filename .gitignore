@@ -2,3 +2,5 @@ build/
 xcuserdata/
 *.xcuserstate
 .env
+scripts/renew-iphone.sh
+scripts/install-renewal.sh
