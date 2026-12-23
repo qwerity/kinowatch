@@ -68,7 +68,7 @@ actor StudioMatcher {
                     if try await repository.item(id: candidate.id).imdbNumber == imdb {
                         return Self.listed(candidate, releaseDate: title.releaseDate)
                     }
-                } catch KinoError.http(let code) where code == 403 || code == 404 {
+                } catch let error as KinoError where error.isPageUnavailable {
                     // The site refuses some of the pages its search lists; that rules out one candidate, not the list.
                     continue
                 }

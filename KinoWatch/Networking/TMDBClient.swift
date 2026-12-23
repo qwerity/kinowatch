@@ -153,7 +153,7 @@ struct TMDBClient: Sendable {
         let original_name: String?
         let release_date: String?
         let first_air_date: String?
-        var date: String? { [release_date, first_air_date].compactMap { $0 }.first { !$0.isEmpty } }
+        var date: String? { release_date?.nilIfEmpty ?? first_air_date?.nilIfEmpty }
         let external_ids: ExternalIDs?
         let translations: Translations?
     }

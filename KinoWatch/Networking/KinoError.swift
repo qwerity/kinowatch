@@ -6,6 +6,9 @@ enum KinoError: LocalizedError, Equatable {
     case http(Int)
     case parse(String)
 
+    /// Whether the site refuses this one page or doesn't have it, as opposed to failing in general.
+    var isPageUnavailable: Bool { self == .http(403) || self == .http(404) }
+
     var errorDescription: String? {
         switch self {
         case .notLoggedIn: "You are signed out of kino.watch."

@@ -3,6 +3,15 @@ import Foundation
 /// Release dates for the poster cards. The site's lists don't carry them, so each title costs a look at its page
 /// (for the IMDb number and the year) and one TMDB request, once; the answers are kept on disk.
 actor ReleaseDates {
+    private struct Answer: Codable {
+        /// `2025-09-29`, only the year, or `nil` when neither is known.
+        let date: String?
+        let checked: Date
+
+        /// Full dates are kept; for the rest TMDB is asked again after a few days.
+        var isFresh: Bool { (date?.count ?? 0) > 4 || checked.timeIntervalSinceNow > -3 * 86_400 }
+    }
+
     static let shared = ReleaseDates(tmdb: .shared, repository: Services.repository)
 
     /// Titles looked up at once; keeps the load on the site low while a grid scrolls.
@@ -11,14 +20,11 @@ actor ReleaseDates {
     private let tmdb: TMDBClient?
     private let repository: any KinoRepository
     private let file = URL.cachesDirectory.appending(path: "release-dates.json")
-    /// `2025-09-29`, or only the year, by kino.watch item id.
-    private lazy var dates: [Int: String] = (try? Data(contentsOf: file))
-        .flatMap { try? JSONDecoder().decode([Int: String].self, from: $0) } ?? [:]
-    /// Years standing in for dates TMDB failed to give; not saved, so the next launch asks again.
-    private var provisional: [Int: String] = [:]
-    /// Titles without a date or a readable page, skipped until the next launch.
-    private var unknown = Set<Int>()
-    private var inFlight: [Int: Task<String?, Never>] = [:]
+    /// By kino.watch item id.
+    private lazy var answers: [Int: Answer] = (try? Data(contentsOf: file))
+        .flatMap { try? JSONDecoder().decode([Int: Answer].self, from: $0) } ?? [:]
+    /// This launch's lookups, running or done, so that each title is looked up once; removed to allow a retry.
+    private var tasks: [Int: Task<String?, Never>] = [:]
     private var needsSave = false
     private var lookups = 0
     private var waiting: [CheckedContinuation<Void, Never>] = []
@@ -30,19 +36,16 @@ actor ReleaseDates {
 
     /// The release date of a title, e.g. `2025-09-29` or only `2025`; `nil` when unknown.
     func date(for id: Int) async -> String? {
-        if let date = known(id) { return date }
-        if unknown.contains(id) { return nil }
-        if let task = inFlight[id] { return await task.value }
+        if let answer = answers[id], answer.isFresh { return answer.date }
+        if let task = tasks[id] { return await task.value }
         await beginLookup()
         defer { endLookup() }
-        // While this one waited, another card may have found the date, or this one may have scrolled away.
-        if let date = known(id) { return date }
-        if Task.isCancelled || unknown.contains(id) { return nil }
-        if let task = inFlight[id] { return await task.value }
+        // While this one waited, it may have scrolled away, or another card may have started the lookup.
+        if Task.isCancelled { return nil }
+        if let task = tasks[id] { return await task.value }
         // Not tied to the card, so that scrolling away doesn't waste a page already being read.
         let task = Task { await lookUp(id) }
-        inFlight[id] = task
-        defer { inFlight[id] = nil }
+        tasks[id] = task
         return await task.value
     }
 
@@ -52,31 +55,22 @@ actor ReleaseDates {
         return day.formatted(Date.FormatStyle(date: .abbreviated, time: .omitted, timeZone: .gmt))
     }
 
-    private func known(_ id: Int) -> String? { dates[id] ?? provisional[id] }
-
     private func lookUp(_ id: Int) async -> String? {
+        var date: String?
         do {
             let detail = try await repository.item(id: id)
-            do {
-                if let tmdb, let imdb = detail.imdbNumber, let date = try await tmdb.releaseDate(imdbNumber: imdb) {
-                    return remember(date, for: id)
-                }
-            } catch {
-                provisional[id] = detail.year
-                return detail.year
+            date = detail.year
+            if let tmdb, let imdb = detail.imdbNumber, let full = try? await tmdb.releaseDate(imdbNumber: imdb) {
+                date = full
             }
-            if let year = detail.year { return remember(year, for: id) }
-            unknown.insert(id)
-        } catch KinoError.http(let code) where code == 403 || code == 404 {
-            unknown.insert(id)
+        } catch let error as KinoError where error.isPageUnavailable {
+            // Remembered as a title without a date.
         } catch {
             dataLog.debug("release date of \(id) not found: \(error.localizedDescription, privacy: .public)")
+            tasks[id] = nil
+            return answers[id]?.date
         }
-        return nil
-    }
-
-    private func remember(_ date: String, for id: Int) -> String {
-        dates[id] = date
+        answers[id] = Answer(date: date, checked: .now)
         needsSave = true
         return date
     }
@@ -101,7 +95,7 @@ actor ReleaseDates {
 
     private func save() {
         do {
-            try JSONEncoder().encode(dates).write(to: file, options: .atomic)
+            try JSONEncoder().encode(answers).write(to: file, options: .atomic)
             needsSave = false
         } catch {
             dataLog.error("release dates not saved: \(error.localizedDescription, privacy: .public)")
