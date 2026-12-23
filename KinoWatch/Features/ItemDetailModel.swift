@@ -31,6 +31,7 @@ final class ItemDetailModel {
             self.detail = detail
             selectedSeason = detail.currentSeason ?? detail.seasons.last?.number
             episodes = detail.playlist
+            isLoadingSeason = false
             error = nil
         } catch is CancellationError {
             return
@@ -42,20 +43,26 @@ final class ItemDetailModel {
     func selectSeason(_ season: Int) async {
         guard season != selectedSeason else { return }
         selectedSeason = season
-        await reloadSeason()
+        // After a failure the old episodes stay on screen, so their season's chip is selected again.
+        if await !reloadSeason(), selectedSeason == season, let shown = episodes.first?.season { selectedSeason = shown }
     }
 
-    /// Re-reads the selected season (after playback, to show new progress).
-    func reloadSeason() async {
-        guard let season = selectedSeason, detail != nil else { return }
+    /// Re-reads the selected season (after playback, to show new progress). A response for a season that is no
+    /// longer selected is dropped. Returns `false` when loading failed.
+    @discardableResult
+    func reloadSeason() async -> Bool {
+        guard let season = selectedSeason, detail != nil else { return true }
         isLoadingSeason = true
-        defer { isLoadingSeason = false }
+        defer { if season == selectedSeason { isLoadingSeason = false } }
         do {
-            episodes = try await repository.episodes(itemId: ref.id, season: season)
+            let loaded = try await repository.episodes(itemId: ref.id, season: season)
+            if season == selectedSeason { episodes = loaded }
+            return true
         } catch is CancellationError {
-            return
+            return false
         } catch {
-            actionError = error.localizedDescription
+            if season == selectedSeason { actionError = error.localizedDescription }
+            return false
         }
     }
 
@@ -82,7 +89,8 @@ final class ItemDetailModel {
         do {
             try await repository.setWatched(mediaId: episode.mediaId, watched: watched)
         } catch {
-            episodes[index] = previous
+            // Looked up again: another season may have been loaded meanwhile.
+            if let index = episodes.firstIndex(where: { $0.id == episode.id }) { episodes[index] = previous }
             actionError = error.localizedDescription
         }
     }
@@ -97,7 +105,7 @@ final class ItemDetailModel {
                 detail?.seasons[i].allWatched = watched
             }
         } catch {
-            episodes = previous
+            if selectedSeason == season.number { episodes = previous }
             actionError = error.localizedDescription
         }
     }

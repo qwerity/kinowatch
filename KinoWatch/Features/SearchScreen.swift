@@ -40,10 +40,13 @@ struct SearchScreen: View {
 
     private func search() async {
         let text = query.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard text.count >= 2, text != searchedQuery || error != nil else {
-            if text.isEmpty { results = []; searchedQuery = "" }
+        guard text.count >= 2 else {
+            results = []
+            searchedQuery = ""
+            error = nil
             return
         }
+        guard text != searchedQuery || error != nil else { return }
         isSearching = true
         defer { isSearching = false }
         do {
@@ -53,6 +56,7 @@ struct SearchScreen: View {
         } catch is CancellationError {
             return
         } catch {
+            results = []
             self.error = error.localizedDescription
         }
     }

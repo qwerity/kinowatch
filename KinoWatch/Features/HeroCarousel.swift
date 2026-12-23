@@ -10,9 +10,9 @@ struct HeroCarousel: View {
     @State private var playError: String?
 
     #if os(macOS)
-    private let height: CGFloat = 520
+    static let height: CGFloat = 520
     #else
-    private let height: CGFloat = 540
+    static let height: CGFloat = 540
     #endif
 
     var body: some View {
@@ -29,7 +29,7 @@ struct HeroCarousel: View {
         .scrollTargetBehavior(.paging)
         .scrollIndicators(.hidden)
         .scrollPosition(id: $current)
-        .frame(height: height)
+        .frame(height: Self.height)
         .overlay(alignment: .bottom) { pageDots }
         .task(id: items.map(\.id)) { await autoAdvance() }
         .alert("Can't start playback", isPresented: Binding(get: { playError != nil }, set: { if !$0 { playError = nil } })) {
@@ -72,16 +72,24 @@ struct HeroCarousel: View {
                     Button {
                         Task { await play(item) }
                     } label: {
-                        Label("Play", systemImage: "play.fill")
-                            .font(.headline)
-                            .padding(.horizontal, 10)
-                            .padding(.vertical, 4)
+                        Label {
+                            Text("Play")
+                        } icon: {
+                            // Hidden rather than removed, so the button keeps its size.
+                            Image(systemName: "play.fill")
+                                .opacity(startingPlayback == item.id ? 0 : 1)
+                                .overlay {
+                                    if startingPlayback == item.id { ProgressView().controlSize(.small).tint(.black) }
+                                }
+                        }
+                        .font(.headline)
+                        .padding(.horizontal, 10)
+                        .padding(.vertical, 4)
                     }
                     .buttonStyle(.glassProminent)
                     .tint(.white)
                     .foregroundStyle(.black)
                     .disabled(startingPlayback != nil)
-                    .overlay { if startingPlayback == item.id { ProgressView().controlSize(.small) } }
 
                     NavigationLink(value: item.ref) {
                         Label("Details", systemImage: "info.circle")
@@ -97,7 +105,7 @@ struct HeroCarousel: View {
             .padding(.horizontal, Theme.pagePadding)
             .padding(.bottom, 44)
         }
-        .frame(height: height)
+        .frame(height: Self.height)
         .clipped()
     }
 

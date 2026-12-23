@@ -61,7 +61,6 @@ final class PlayerModel {
         index = startIndex
         showTitle = item.title
         self.item = item
-        failure = nil
         configureAudioSession()
         load()
         presentationToken += 1
@@ -87,11 +86,13 @@ final class PlayerModel {
 
     private func load() {
         guard let episode = current else { return }
+        failure = nil
+        detachItemObservers()
         guard let url = episode.manifest else {
+            player.replaceCurrentItem(with: nil)
             failure = "This video has no stream link."
             return
         }
-        detachItemObservers()
         let cookies = HTTPCookieStorage.shared.cookies(for: url) ?? []
         let asset = AVURLAsset(url: url, options: [AVURLAssetHTTPCookiesKey: cookies])
         let item = AVPlayerItem(asset: asset)

@@ -17,7 +17,7 @@ struct HomeScreen: View {
                 if !model.featured.isEmpty {
                     HeroCarousel(items: model.featured)
                 } else if !model.hasLoaded {
-                    Rectangle().fill(Theme.surface).frame(height: 420)
+                    Rectangle().fill(Theme.surface).frame(height: HeroCarousel.height)
                 }
                 ForEach(model.shelves) { shelf in
                     let state = model.state(for: shelf)
@@ -27,9 +27,17 @@ struct HomeScreen: View {
                 }
             }
             .padding(.bottom, 40)
+            // Keeps the page full width when no shelf is shown.
+            .frame(maxWidth: .infinity, alignment: .leading)
         }
-        .ignoresSafeArea(edges: .top)
+        // Only the hero runs under the top bar; without one the first shelf starts below it.
+        .ignoresSafeArea(edges: model.featured.isEmpty && model.hasLoaded ? [] : .top)
         .background(Theme.background)
+        .overlay {
+            if model.hasFailed {
+                ErrorStateView(message: "Couldn't load your titles from kino.watch.") { Task { await model.load() } }
+            }
+        }
         .refreshable { await model.load() }
         .task { if !model.hasLoaded { await model.load() } }
         #if os(iOS)

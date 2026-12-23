@@ -118,7 +118,13 @@ actor KinoClient {
     }
 
     private func sendOnce(_ request: URLRequest) async throws -> Data {
-        let (data, response) = try await session.data(for: request)
+        let (data, response): (Data, URLResponse)
+        do {
+            (data, response) = try await session.data(for: request)
+        } catch let error as URLError where error.code == .cancelled {
+            // URLSession reports a cancelled task (e.g. its page went off screen) as a URLError; callers expect this.
+            throw CancellationError()
+        }
         guard let http = response as? HTTPURLResponse else { throw KinoError.http(-1) }
         if http.statusCode == 401 || http.url?.path.hasPrefix("/user/login") == true {
             csrf = nil

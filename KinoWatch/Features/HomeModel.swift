@@ -39,7 +39,17 @@ final class HomeModel {
         return Array((fresh.isEmpty ? watching : fresh).prefix(6))
     }
 
+    /// Whether every shelf failed, leaving nothing to show.
+    var hasFailed: Bool {
+        hasLoaded && shelves.allSatisfy { if case .failed = state(for: $0) { true } else { false } }
+    }
+
+    /// Loads every shelf. A shelf that fails to refresh keeps the titles it already shows.
     func load() async {
+        if hasFailed {
+            states = [:]
+            hasLoaded = false
+        }
         // One task per shelf rather than a task group: the group aborted optimized (Release) builds at launch
         // inside Swift concurrency (`completeFuture` → `__cxa_pure_virtual`).
         let repository = repository
@@ -52,7 +62,11 @@ final class HomeModel {
                 }
             })
         }
-        for (path, task) in loads { states[path] = await task.value }
+        for (path, task) in loads {
+            let state = await task.value
+            if case .failed = state, case .loaded = states[path] { continue }
+            states[path] = state
+        }
         hasLoaded = true
     }
 }

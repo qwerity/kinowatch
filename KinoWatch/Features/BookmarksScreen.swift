@@ -54,7 +54,7 @@ struct BookmarksScreen: View {
                 .foregroundStyle(.white)
                 .lineLimit(2)
             if let count = folder.count {
-                Text("\(count) titles").font(.caption.weight(.medium)).foregroundStyle(.white.opacity(0.75))
+                Text(count == 1 ? "1 title" : "\(count) titles").font(.caption.weight(.medium)).foregroundStyle(.white.opacity(0.75))
             }
         }
         .padding(14)

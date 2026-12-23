@@ -83,6 +83,7 @@ struct ItemDetailScreen: View {
                 if let detail = model.detail {
                     if let original = detail.originalTitle {
                         Text(original).font(.headline).foregroundStyle(.secondary)
+                            .fixedSize(horizontal: false, vertical: true)
                     }
                     metaLine(detail)
                     actionBar(detail)
@@ -103,6 +104,7 @@ struct ItemDetailScreen: View {
             .font(.subheadline.weight(.semibold))
             .foregroundStyle(.white.opacity(0.8))
             .lineLimit(1)
+            .minimumScaleFactor(0.6)
     }
 
     private func actionBar(_ detail: ItemDetail) -> some View {
@@ -117,7 +119,12 @@ struct ItemDetailScreen: View {
                         } else {
                             Image(systemName: "play.fill")
                         }
-                        Text(playTitle(for: episode))
+                        // Large text sizes leave no room for the episode code.
+                        ViewThatFits(in: .horizontal) {
+                            Text(playTitle(for: episode))
+                            Text(playVerb(for: episode))
+                        }
+                        .lineLimit(1)
                     }
                     .font(.headline)
                     .padding(.horizontal, 12)
@@ -172,9 +179,11 @@ struct ItemDetailScreen: View {
     }
 
     private func playTitle(for episode: Episode) -> String {
-        let resuming = !episode.isCompleted && episode.marktime > 5
-        let verb = resuming ? "Resume" : "Play"
-        return [verb, episode.code.map { $0.replacingOccurrences(of: "E", with: " · E") }].compactMap { $0 }.joined(separator: " ")
+        [playVerb(for: episode), episode.code.map { $0.replacingOccurrences(of: "E", with: " · E") }].compactMap { $0 }.joined(separator: " ")
+    }
+
+    private func playVerb(for episode: Episode) -> String {
+        !episode.isCompleted && episode.marktime > 5 ? "Resume" : "Play"
     }
 
     private func plotView(_ plot: String) -> some View {
