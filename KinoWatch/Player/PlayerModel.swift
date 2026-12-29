@@ -29,6 +29,7 @@ final class PlayerModel {
     @ObservationIgnored private var lastSentTime: Double?
     @ObservationIgnored private var completedSent = Set<Int>()
     @ObservationIgnored private var item: ItemRef?
+    @ObservationIgnored private let audioMemory = AudioTrackMemory()
 
     private static let minTimeBeforeSend = 60.0
     private static let minDeltaBetweenSends = 10.0
@@ -105,6 +106,7 @@ final class PlayerModel {
         item.externalMetadata = metadata(for: episode)
         #endif
         attachItemObservers(item)
+        if episode.season > 0, let series = self.item { audioMemory.attach(to: item, seriesId: series.id) }
         player.replaceCurrentItem(with: item)
         lastSentTime = nil
 
@@ -147,6 +149,7 @@ final class PlayerModel {
         timeObserver = nil
         endObserver = nil
         statusObservation = nil
+        audioMemory.detach()
     }
 
     private func tick(_ seconds: Double) {

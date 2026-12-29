@@ -222,8 +222,7 @@ private struct TrackMenu: View {
     let title: String
     @State private var group: AVMediaSelectionGroup?
     @State private var selected: AVMediaSelectionOption?
-    /// The stream's names for its options; one without a name shows the system's (its language).
-    @State private var names: [AVMediaSelectionOption: String] = [:]
+    @State private var tracks: [(option: AVMediaSelectionOption, name: String)] = []
 
     var body: some View {
         Menu {
@@ -231,8 +230,8 @@ private struct TrackMenu: View {
                 if group.allowsEmptySelection {
                     Toggle("Off", isOn: binding(for: nil, in: group))
                 }
-                ForEach(group.options, id: \.self) { option in
-                    Toggle(names[option] ?? option.displayName, isOn: binding(for: option, in: group))
+                ForEach(tracks, id: \.option) { track in
+                    Toggle(track.name, isOn: binding(for: track.option, in: group))
                 }
             }
         } label: {
@@ -244,6 +243,12 @@ private struct TrackMenu: View {
         .disabled((group?.options.count ?? 0) < (characteristic == .legible ? 1 : 2))
         .help(title)
         .task(id: item.map(ObjectIdentifier.init)) { await load() }
+        // Follows the item's own selection, whoever changes it: this menu or the remembered audio track.
+        .onReceive(NotificationCenter.default.publisher(for: AVPlayerItem.mediaSelectionDidChangeNotification)
+            .receive(on: DispatchQueue.main)) { note in
+            guard let item, let group, note.object as? AVPlayerItem === item else { return }
+            selected = item.currentMediaSelection.selectedMediaOption(in: group)
+        }
     }
 
     private func binding(for option: AVMediaSelectionOption?, in group: AVMediaSelectionGroup) -> Binding<Bool> {
@@ -252,7 +257,6 @@ private struct TrackMenu: View {
             set: { isOn in
                 guard isOn, let item else { return }
                 item.select(option, in: group)
-                selected = option
             }
         )
     }
@@ -261,24 +265,12 @@ private struct TrackMenu: View {
         group = nil
         selected = nil
         guard let item, let loaded = try? await item.asset.loadMediaSelectionGroup(for: characteristic) else { return }
-        let loadedNames = await Self.streamNames(of: loaded.options)
+        var loadedTracks: [(option: AVMediaSelectionOption, name: String)] = []
+        for option in loaded.options { loadedTracks.append((option, await option.streamName)) }
         guard !Task.isCancelled else { return }
-        names = loadedNames
+        tracks = loadedTracks
         group = loaded
         selected = item.currentMediaSelection.selectedMediaOption(in: loaded)
-    }
-
-    /// The `NAME` each option has in the HLS playlist. `displayName` often reduces it to the language, which leaves
-    /// several tracks in one language looking the same.
-    private static func streamNames(of options: [AVMediaSelectionOption]) async -> [AVMediaSelectionOption: String] {
-        var names: [AVMediaSelectionOption: String] = [:]
-        for option in options {
-            guard let title = option.commonMetadata.first(where: { $0.commonKey == .commonKeyTitle }),
-                  let name = try? await title.load(.stringValue)?.trimmingCharacters(in: .whitespacesAndNewlines).nilIfEmpty
-            else { continue }
-            names[option] = name
-        }
-        return names
     }
 }
 #endif
