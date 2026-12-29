@@ -47,7 +47,7 @@ final class PlayerSurfaceController {
 
 /// Hosts the player layer. Keeps the window's resizing locked to the video's aspect ratio, so dragging never adds
 /// black bars; the lock follows episode changes and is released when the player closes (the view leaves the window).
-/// Also takes ← / → (skip 15 seconds), space (play/pause) and F (full screen).
+/// Also takes ← / → (skip 15 seconds), S (skip the intro), space (play/pause) and F (full screen).
 final class VideoLayerView: NSView {
     var player: AVPlayer? {
         get { playerLayer.player }
@@ -193,7 +193,8 @@ final class VideoLayerView: NSView {
 
     // MARK: Keys
 
-    /// ← / → jump 15 seconds, space plays or pauses, F toggles full screen, and Esc leaves full screen before it can close the player.
+    /// ← / → jump 15 seconds, S jumps past the intro, space plays or pauses, F toggles full screen, and Esc leaves full screen
+    /// before it can close the player.
     /// Returns whether `event` was used.
     private func handleKey(_ event: NSEvent) -> Bool {
         guard let player, let window, event.window === window, !(window.firstResponder is NSText),
@@ -209,6 +210,11 @@ final class VideoLayerView: NSView {
             if !event.isARepeat { window.toggleFullScreen(nil) }
             return true
         }
+        if event.keyCode == Self.sKeyCode {
+            // Holding the key down must not skip several times over.
+            if !event.isARepeat { player.skip(by: Self.introLength) }
+            return true
+        }
         switch event.specialKey {
         case .leftArrow: player.skip(by: -15)
         case .rightArrow: player.skip(by: 15)
@@ -222,6 +228,10 @@ final class VideoLayerView: NSView {
     private static let escapeKeyCode: UInt16 = 53
     /// The F key by position, so it also works with a Russian keyboard layout.
     private static let fKeyCode: UInt16 = 3
+    /// The S key by position, like F.
+    private static let sKeyCode: UInt16 = 1
+    /// The usual length of a series intro, in seconds; the site has no intro timings to go by.
+    private static let introLength = 85.0
 
     // MARK: Aspect ratio
 
