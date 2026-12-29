@@ -2,12 +2,14 @@
 import AVFoundation
 import SwiftUI
 
-/// The Mac player's bottom bar: play/pause, 15-second skips, the timeline, volume, audio and subtitle tracks,
-/// the small-window toggle and full screen.
+/// The Mac player's bottom bar: play/pause, 15-second skips, next episode, the timeline, volume, audio and subtitle
+/// tracks, the small-window toggle and full screen.
 struct PlayerControls: View {
     let player: AVPlayer
     let surface: PlayerSurfaceController
     let isFullScreen: Bool
+    /// Plays the next episode; `nil` when there is none, which hides its button.
+    let onNext: (() -> Void)?
     @State private var clock = PlaybackClock()
     /// The timeline position while the knob is being dragged; the player seeks on release.
     @State private var scrubTime: Double?
@@ -84,6 +86,13 @@ struct PlayerControls: View {
                 Image(systemName: "goforward.15").font(.title2)
             }
             .help("Forward 15 Seconds (→)")
+            if let onNext {
+                Button(action: onNext) {
+                    Image(systemName: "forward.end.fill").font(.title2)
+                }
+                .keyboardShortcut("n", modifiers: [.command, .shift])
+                .help("Next Episode (⇧⌘N)")
+            }
         }
     }
 
@@ -117,7 +126,7 @@ struct PlayerControls: View {
             Button { surface.toggleFullScreen() } label: {
                 Image(systemName: isFullScreen ? "arrow.down.right.and.arrow.up.left" : "arrow.up.left.and.arrow.down.right")
             }
-            .help(isFullScreen ? "Exit Full Screen (Double-Click)" : "Full Screen (Double-Click)")
+            .help(isFullScreen ? "Exit Full Screen (F)" : "Full Screen (F)")
         }
         .font(.title3)
         .fixedSize()
@@ -204,7 +213,8 @@ final class PlaybackClock {
     }
 }
 
-/// A menu of the current video's audio or subtitle options, checked on the one playing.
+/// A menu of the current video's audio or subtitle options, checked on the one playing. Tracks go by the
+/// stream's own names, as on the site ("01. Многоголосый. NewStudio (RUS)", "RUS #02 Forced").
 private struct TrackMenu: View {
     let item: AVPlayerItem?
     let characteristic: AVMediaCharacteristic
@@ -212,6 +222,8 @@ private struct TrackMenu: View {
     let title: String
     @State private var group: AVMediaSelectionGroup?
     @State private var selected: AVMediaSelectionOption?
+    /// The stream's names for its options; one without a name shows the system's (its language).
+    @State private var names: [AVMediaSelectionOption: String] = [:]
 
     var body: some View {
         Menu {
@@ -220,7 +232,7 @@ private struct TrackMenu: View {
                     Toggle("Off", isOn: binding(for: nil, in: group))
                 }
                 ForEach(group.options, id: \.self) { option in
-                    Toggle(option.displayName, isOn: binding(for: option, in: group))
+                    Toggle(names[option] ?? option.displayName, isOn: binding(for: option, in: group))
                 }
             }
         } label: {
@@ -249,8 +261,24 @@ private struct TrackMenu: View {
         group = nil
         selected = nil
         guard let item, let loaded = try? await item.asset.loadMediaSelectionGroup(for: characteristic) else { return }
+        let loadedNames = await Self.streamNames(of: loaded.options)
+        guard !Task.isCancelled else { return }
+        names = loadedNames
         group = loaded
         selected = item.currentMediaSelection.selectedMediaOption(in: loaded)
+    }
+
+    /// The `NAME` each option has in the HLS playlist. `displayName` often reduces it to the language, which leaves
+    /// several tracks in one language looking the same.
+    private static func streamNames(of options: [AVMediaSelectionOption]) async -> [AVMediaSelectionOption: String] {
+        var names: [AVMediaSelectionOption: String] = [:]
+        for option in options {
+            guard let title = option.commonMetadata.first(where: { $0.commonKey == .commonKeyTitle }),
+                  let name = try? await title.load(.stringValue)?.trimmingCharacters(in: .whitespacesAndNewlines).nilIfEmpty
+            else { continue }
+            names[option] = name
+        }
+        return names
     }
 }
 #endif

@@ -2,8 +2,8 @@
 import AppKit
 import SwiftUI
 
-/// In-window macOS player: the video over the whole window, with self-hiding bars: close, title, next episode,
-/// fitting the window to the video and pinning at the top; playback controls at the bottom.
+/// In-window macOS player: the video over the whole window, with self-hiding bars: close, title, fitting
+/// the window to the video and pinning at the top; playback controls at the bottom.
 struct PlayerOverlay: View {
     @Environment(PlayerModel.self) private var model
     /// Not persisted: every launch and every player session starts unpinned.
@@ -34,7 +34,8 @@ struct PlayerOverlay: View {
                     .barVisibility(chromeVisible)
             }
             .overlay(alignment: .bottom) {
-                PlayerControls(player: model.player, surface: surface, isFullScreen: isFullScreen)
+                PlayerControls(player: model.player, surface: surface, isFullScreen: isFullScreen,
+                               onNext: model.hasNext ? { model.playNext() } : nil)
                     .padding(.horizontal, 12)
                     .padding(.bottom, 12)
                     .onHover { overBars = $0 }
@@ -74,15 +75,6 @@ struct PlayerOverlay: View {
                 .shadow(color: .black.opacity(0.6), radius: 6)
 
             Spacer(minLength: 12)
-
-            if model.hasNext {
-                Button {
-                    model.playNext()
-                } label: {
-                    Label("Next Episode", systemImage: "forward.end.fill")
-                }
-                .keyboardShortcut("n", modifiers: [.command, .shift])
-            }
 
             Button {
                 // Only reachable from this window's bar or shortcut, so the key window is the player's window.

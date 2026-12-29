@@ -47,7 +47,7 @@ final class PlayerSurfaceController {
 
 /// Hosts the player layer. Keeps the window's resizing locked to the video's aspect ratio, so dragging never adds
 /// black bars; the lock follows episode changes and is released when the player closes (the view leaves the window).
-/// Also takes ← / → (skip 15 seconds) and space (play/pause).
+/// Also takes ← / → (skip 15 seconds), space (play/pause) and F (full screen).
 final class VideoLayerView: NSView {
     var player: AVPlayer? {
         get { playerLayer.player }
@@ -193,7 +193,7 @@ final class VideoLayerView: NSView {
 
     // MARK: Keys
 
-    /// ← / → jump 15 seconds, space plays or pauses, and Esc leaves full screen before it can close the player.
+    /// ← / → jump 15 seconds, space plays or pauses, F toggles full screen, and Esc leaves full screen before it can close the player.
     /// Returns whether `event` was used.
     private func handleKey(_ event: NSEvent) -> Bool {
         guard let player, let window, event.window === window, !(window.firstResponder is NSText),
@@ -202,6 +202,11 @@ final class VideoLayerView: NSView {
         if event.keyCode == Self.escapeKeyCode {
             guard window.styleMask.contains(.fullScreen) else { return false }
             window.toggleFullScreen(nil)
+            return true
+        }
+        if event.keyCode == Self.fKeyCode {
+            // Holding the key down must not flip full screen back and forth.
+            if !event.isARepeat { window.toggleFullScreen(nil) }
             return true
         }
         switch event.specialKey {
@@ -215,6 +220,8 @@ final class VideoLayerView: NSView {
     }
 
     private static let escapeKeyCode: UInt16 = 53
+    /// The F key by position, so it also works with a Russian keyboard layout.
+    private static let fKeyCode: UInt16 = 3
 
     // MARK: Aspect ratio
 
