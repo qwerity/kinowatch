@@ -49,6 +49,8 @@ final class PlayerModel {
     var current: Episode? { queue.indices.contains(index) ? queue[index] : nil }
     var hasNext: Bool { index + 1 < queue.count }
     var isActive: Bool { current != nil }
+    /// The media id to save progress under; `nil` for trailers.
+    private var trackedMediaId: Int? { current.flatMap { $0.isTrailer ? nil : $0.mediaId } }
 
     /// Display title for the current video, e.g. "Show — S03E07 Episode name".
     var nowPlayingTitle: String {
@@ -68,7 +70,7 @@ final class PlayerModel {
         configureAudioSession()
         load()
         presentationToken += 1
-        LastPlayed.save(item)
+        if trackedMediaId != nil { LastPlayed.save(item) }
     }
 
     func playNext() {
@@ -180,7 +182,7 @@ final class PlayerModel {
     }
 
     private func sendProgress(_ seconds: Double) {
-        guard let mediaId = current?.mediaId else { return }
+        guard let mediaId = trackedMediaId else { return }
         lastSentTime = seconds
         let repository = repository
         Task {
@@ -190,7 +192,7 @@ final class PlayerModel {
     }
 
     private func markCompleted() {
-        guard let mediaId = current?.mediaId, completedSent.insert(mediaId).inserted else { return }
+        guard let mediaId = trackedMediaId, completedSent.insert(mediaId).inserted else { return }
         queue[index].isCompleted = true
         // The title counts as finished once the last video in the queue is watched.
         if !hasNext, let item { LastPlayed.clear(itemId: item.id) }

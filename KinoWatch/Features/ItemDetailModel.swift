@@ -5,6 +5,9 @@ import SwiftUI
 @MainActor
 @Observable
 final class ItemDetailModel {
+    /// What is being started while its stream link is fetched.
+    enum Starting { case playback, trailer }
+
     let ref: ItemRef
     private(set) var detail: ItemDetail?
     private(set) var episodes: [Episode] = []
@@ -12,7 +15,7 @@ final class ItemDetailModel {
     private(set) var error: String?
     private(set) var actionError: String?
     private(set) var isLoadingSeason = false
-    private(set) var isStartingPlayback = false
+    private(set) var starting: Starting?
     @ObservationIgnored private let repository: any KinoRepository
 
     init(ref: ItemRef, repository: any KinoRepository = Services.repository) {
@@ -68,17 +71,36 @@ final class ItemDetailModel {
 
     /// Fetches fresh stream links for the episode's season and starts playback.
     func play(_ episode: Episode, with player: PlayerModel) async {
-        guard let detail, !isStartingPlayback else { return }
-        isStartingPlayback = true
-        defer { isStartingPlayback = false }
+        guard let detail, starting == nil else { return }
+        starting = .playback
+        defer { starting = nil }
         do {
             let fresh = try await repository.episodes(itemId: ref.id, season: episode.season)
             let start = fresh.firstIndex { $0.mediaId == episode.mediaId } ?? 0
             guard !fresh.isEmpty else { throw KinoError.parse("the stream links") }
-            player.play(fresh, startAt: start, item: ItemRef(id: ref.id, title: detail.title, posterURL: detail.posterURL ?? ref.posterURL))
+            player.play(fresh, startAt: start, item: playerItem(detail))
         } catch {
             actionError = error.localizedDescription
         }
+    }
+
+    /// Fetches a fresh trailer link and plays it.
+    func playTrailer(with player: PlayerModel) async {
+        guard starting == nil else { return }
+        starting = .trailer
+        defer { starting = nil }
+        do {
+            let fresh = try await repository.item(id: ref.id)
+            guard let url = fresh.trailerURL else { throw KinoError.parse("the trailer") }
+            let item = playerItem(fresh)
+            player.play([Episode(trailerOf: item, url: url)], startAt: 0, item: item)
+        } catch {
+            actionError = error.localizedDescription
+        }
+    }
+
+    private func playerItem(_ detail: ItemDetail) -> ItemRef {
+        ItemRef(id: ref.id, title: detail.title, posterURL: detail.posterURL ?? ref.posterURL)
     }
 
     func setWatched(_ episode: Episode, _ watched: Bool) async {

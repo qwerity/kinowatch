@@ -11,6 +11,7 @@ with that session; there is no official API key involved.
 - Productions: series and movies by network or film studio. The lists come from TMDB; each title is looked up on kino.watch
   and confirmed by IMDb ID, and titles without a match are left out. Netflix movies come from a bundled list, refreshed
   with `python3 scripts/update-netflix-movies.py`.
+- Trailers: title pages play the site's trailer where it has one, without touching watch progress.
 - Watchlist, bookmark folders and watched marks sync back to the site.
 
 ## Setup

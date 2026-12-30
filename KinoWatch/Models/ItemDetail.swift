@@ -19,6 +19,8 @@ struct ItemDetail: Sendable {
     var folders: [FolderMembership]
     /// Number in the page's IMDb link (`tt0944947` → 944947).
     var imdbNumber: Int? = nil
+    /// Stream of the page's trailer; `nil` when the site has none. Tokenised, so it is re-read right before playback.
+    var trailerURL: URL? = nil
 
     /// Release year, from the header.
     var year: String? { chips.first { $0.count == 4 && Int($0) != nil } }

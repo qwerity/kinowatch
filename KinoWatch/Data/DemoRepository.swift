@@ -47,7 +47,8 @@ struct DemoRepository: KinoRepository {
             ],
             seasons: (1...3).map { Self.season($0) },
             currentSeason: 3, playlist: episodes, startIndex: 6, isSubscribed: true,
-            folders: [FolderMembership(id: 1, title: "ksh", isMember: true), FolderMembership(id: 2, title: "на будущее", isMember: false)]
+            folders: [FolderMembership(id: 1, title: "ksh", isMember: true), FolderMembership(id: 2, title: "на будущее", isMember: false)],
+            trailerURL: URL(string: "https://example.invalid/trailer.m3u8")
         )
     }
 

@@ -15,6 +15,8 @@ struct Episode: Identifiable, Hashable, Sendable, Decodable {
     let episode: Int
     var isCompleted: Bool
     var marktime: Double
+    /// A trailer isn't in the site's playlists, so its progress is never saved.
+    let isTrailer: Bool
 
     var id: Int { mediaId }
 
@@ -55,6 +57,27 @@ struct Episode: Identifiable, Hashable, Sendable, Decodable {
         episode = c.flexInt(.episode) ?? 0
         isCompleted = c.flexBool(.completed) ?? false
         marktime = c.flexDouble(.marktime) ?? 0
+        isTrailer = false
+    }
+
+    /// The trailer of a title, playable like an episode.
+    /// - Parameters:
+    ///   - item: The title it belongs to.
+    ///   - url: Its freshly read stream link.
+    init(trailerOf item: ItemRef, url: URL) {
+        itemId = item.id
+        mediaId = 0
+        manifest = url
+        title = item.title
+        episodeTitle = "Trailer"
+        posterURL = item.posterURL
+        thumbURL = nil
+        duration = 0
+        season = 0
+        episode = 0
+        isCompleted = false
+        marktime = 0
+        isTrailer = true
     }
 }
 

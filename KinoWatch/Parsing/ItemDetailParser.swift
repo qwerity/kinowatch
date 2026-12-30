@@ -28,7 +28,8 @@ enum ItemDetailParser {
             folders: try folders(doc),
             imdbNumber: try doc.select("a[href*=imdb.com/title/]").first()
                 .flatMap { SiteParser.firstCapture(#"/title/tt(\d+)"#, in: try $0.attr("href")) }
-                .flatMap(Int.init)
+                .flatMap(Int.init),
+            trailerURL: try doc.select("#kpTrailer source[src]").first().flatMap { URL(string: try $0.absUrl("src")) }
         )
     }
 

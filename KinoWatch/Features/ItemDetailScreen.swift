@@ -41,8 +41,9 @@ struct ItemDetailScreen: View {
         #endif
         .task { if model.detail == nil { await model.load() } }
         .refreshable { await model.load() }
-        .onChange(of: player.isActive) { _, active in
-            if !active { Task { await model.reloadSeason() } }
+        // Trailers save no progress, so only a closed episode or movie needs a reload.
+        .onChange(of: player.current?.isTrailer) { wasTrailer, isTrailer in
+            if wasTrailer == false, isTrailer == nil { Task { await model.reloadSeason() } }
         }
         .alert("Couldn't complete that", isPresented: Binding(
             get: { model.actionError != nil },
@@ -114,7 +115,7 @@ struct ItemDetailScreen: View {
                     Task { await model.play(episode, with: player) }
                 } label: {
                     HStack(spacing: 8) {
-                        if model.isStartingPlayback {
+                        if model.starting == .playback {
                             ProgressView().controlSize(.small).tint(.black)
                         } else {
                             Image(systemName: "play.fill")
@@ -133,7 +134,26 @@ struct ItemDetailScreen: View {
                 .buttonStyle(.glassProminent)
                 .tint(.white)
                 .foregroundStyle(.black)
-                .disabled(model.isStartingPlayback)
+                .disabled(model.starting != nil)
+            }
+
+            if detail.trailerURL != nil {
+                Button {
+                    Task { await model.playTrailer(with: player) }
+                } label: {
+                    Group {
+                        if model.starting == .trailer {
+                            ProgressView().controlSize(.small)
+                        } else {
+                            Image(systemName: "movieclapper")
+                        }
+                    }
+                    .actionIcon()
+                }
+                .circleGlass()
+                .disabled(model.starting != nil)
+                .help("Play Trailer")
+                .accessibilityLabel("Play Trailer")
             }
 
             if let subscribed = detail.isSubscribed {
@@ -141,13 +161,10 @@ struct ItemDetailScreen: View {
                     Task { await model.toggleWatchlist() }
                 } label: {
                     Image(systemName: subscribed ? "checkmark" : "plus")
-                        .font(.headline)
-                        .frame(width: 22, height: 22)
-                        .padding(6)
+                        .actionIcon()
                         .contentTransition(.symbolEffect(.replace))
                 }
-                .buttonStyle(.glass)
-                .buttonBorderShape(.circle)
+                .circleGlass()
                 .help(subscribed ? "Remove from Watching" : "Add to Watching")
                 .accessibilityLabel(subscribed ? "Remove from Watching" : "Add to Watching")
             }
@@ -164,13 +181,10 @@ struct ItemDetailScreen: View {
                     }
                 } label: {
                     Image(systemName: detail.folders.contains(where: \.isMember) ? "bookmark.fill" : "bookmark")
-                        .font(.headline)
-                        .frame(width: 22, height: 22)
-                        .padding(6)
+                        .actionIcon()
                 }
                 .menuIndicator(.hidden)
-                .buttonStyle(.glass)
-                .buttonBorderShape(.circle)
+                .circleGlass()
                 .fixedSize()
                 .accessibilityLabel("Bookmarks")
             }
@@ -299,6 +313,21 @@ struct ItemDetailScreen: View {
         }
         .frame(maxWidth: 820, alignment: .leading)
         .padding(.horizontal, Theme.pagePadding)
+    }
+}
+
+private extension View {
+    /// The size of an icon in the action bar's round buttons.
+    func actionIcon() -> some View {
+        font(.headline)
+            .frame(width: 22, height: 22)
+            .padding(6)
+    }
+
+    /// The action bar's round glass button.
+    func circleGlass() -> some View {
+        buttonStyle(.glass)
+            .buttonBorderShape(.circle)
     }
 }
 
