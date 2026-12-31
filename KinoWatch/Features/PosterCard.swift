@@ -8,8 +8,10 @@ struct PosterCard: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
-            ArtworkImage(urls: Artwork.poster(itemId: item.id, poster: item.posterURL), maxPixelSize: 520)
+            ArtworkImage(urls: artwork, maxPixelSize: 520)
                 .aspectRatio(2 / 3, contentMode: .fit)
+                .opacity(item.isAvailable ? 1 : 0.45)
+                .overlay(alignment: .bottom) { unavailableLabel }
                 .overlay(alignment: .topTrailing) { badge }
                 .overlay(alignment: .topLeading) { ratings }
                 .overlay {
@@ -37,7 +39,24 @@ struct PosterCard: View {
         .contentShape(Rectangle())
         .accessibilityElement(children: .combine)
         .task(id: item.id) {
-            if item.releaseDate == nil { releaseDate = await ReleaseDates.shared.date(for: item.id) }
+            if item.releaseDate == nil, item.isAvailable { releaseDate = await ReleaseDates.shared.date(for: item.id) }
+        }
+    }
+
+    private var artwork: [URL] {
+        item.isAvailable ? Artwork.poster(itemId: item.id, poster: item.posterURL) : [item.posterURL].compactMap { $0 }
+    }
+
+    @ViewBuilder private var unavailableLabel: some View {
+        if !item.isAvailable {
+            Label("Not available yet", systemImage: "clock")
+                .font(.caption2.weight(.semibold))
+                .lineLimit(1)
+                .minimumScaleFactor(0.8)
+                .padding(.vertical, 7)
+                .frame(maxWidth: .infinity)
+                .background(.black.opacity(0.75))
+                .foregroundStyle(.white)
         }
     }
 
@@ -69,6 +88,24 @@ struct PosterCard: View {
         } else if let kp = item.kinopoiskRating {
             RatingPill(label: "KP", value: kp).padding(8)
         }
+    }
+}
+
+/// A poster that opens the title's page: in the app, or in the browser for a title kino.watch doesn't have.
+struct PosterLink: View {
+    let item: CatalogItem
+    var width: CGFloat? = nil
+
+    var body: some View {
+        Group {
+            if let url = item.externalURL {
+                Link(destination: url) { PosterCard(item: item, width: width) }
+                    .help("Not on kino.watch yet. Opens its page in the browser.")
+            } else {
+                NavigationLink(value: item.ref) { PosterCard(item: item, width: width) }
+            }
+        }
+        .buttonStyle(.plain)
     }
 }
 

@@ -61,10 +61,19 @@ private struct MainTabs: View {
                 stack("watching") { CatalogScreen(title: "Watching", path: "/watchlist/\(username)") }
             }
             #if os(macOS)
+            if StudioMatcher.shared != nil {
+                TabSection("Discover") {
+                    ForEach(Chart.available) { chart in
+                        Tab(chart.title, systemImage: chart.icon, value: "chart/\(chart.id)") {
+                            stack("chart/\(chart.id)") { StudioScreen(studio: chart.studio) }
+                        }
+                    }
+                }
+            }
             TabSection("Browse") {
                 ForEach(BrowseScreen.categories) { catalogTab($0) }
             }
-            if TMDBClient.shared != nil {
+            if StudioMatcher.shared != nil {
                 TabSection("Productions") {
                     ForEach(StudioGroup.all) { group in
                         Tab(group.title, systemImage: group.icon, value: "studios/\(group.id)") {

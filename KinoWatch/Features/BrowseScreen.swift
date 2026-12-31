@@ -45,27 +45,47 @@ struct BrowseScreen: View {
             }
             .padding(.horizontal, Theme.pagePadding)
             .padding(.vertical, 12)
-            if TMDBClient.shared != nil { productions }
+            if StudioMatcher.shared != nil {
+                charts
+                productions
+            }
         }
         .background(Theme.background)
         .navigationTitle("Browse")
     }
 
+    /// Trending, popular and top rated titles; the Mac sidebar lists these in their own section.
+    private var charts: some View {
+        tiles("Discover", Chart.available, value: \.studio) {
+            Section(title: $0.title, path: $0.id, icon: $0.icon, colors: [.red, .orange])
+        }
+        .padding(.top, 12)
+    }
+
     /// Networks and studios; the Mac sidebar lists these groups in their own section.
     private var productions: some View {
+        tiles("Productions", StudioGroup.all, value: \.self) {
+            Section(title: $0.title, path: $0.id, icon: $0.icon, colors: [.indigo, .purple])
+        }
+        .padding(.vertical, 12)
+    }
+
+    /// A titled grid of tiles, each opening the page for its item's `value`.
+    private func tiles<Item: Identifiable>(
+        _ title: String, _ items: [Item], value: KeyPath<Item, some Hashable>, section: @escaping (Item) -> Section
+    ) -> some View {
         VStack(alignment: .leading, spacing: 14) {
-            SectionHeader(title: "Productions")
+            SectionHeader(title: title)
             LazyVGrid(columns: columns, spacing: 14) {
-                ForEach(StudioGroup.all) { group in
-                    NavigationLink(value: group) {
-                        tile(Section(title: group.title, path: group.id, icon: group.icon, colors: [.indigo, .purple]))
+                ForEach(items) { item in
+                    NavigationLink(value: item[keyPath: value]) {
+                        tile(section(item))
                     }
                     .buttonStyle(.plain)
                 }
             }
             .padding(.horizontal, Theme.pagePadding)
         }
-        .padding(.vertical, 12)
     }
 
     private func tile(_ section: Section) -> some View {

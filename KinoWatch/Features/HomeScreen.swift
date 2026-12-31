@@ -19,12 +19,9 @@ struct HomeScreen: View {
                 } else if !model.hasLoaded {
                     Rectangle().fill(Theme.surface).frame(height: HeroCarousel.height)
                 }
-                ForEach(model.shelves) { shelf in
-                    let state = model.state(for: shelf)
-                    if !state.isEmptyResult {
-                        PosterShelf(title: shelf.title, path: shelf.path, state: state)
-                    }
-                }
+                shelves(model.personalShelves)
+                if StudioMatcher.shared != nil { TrendingShelves(isReady: model.hasLoaded) }
+                shelves(model.catalogShelves)
             }
             .padding(.bottom, 40)
             // Keeps the page full width when no shelf is shown.
@@ -49,5 +46,14 @@ struct HomeScreen: View {
         .toolbarBackgroundVisibility(.hidden, for: .navigationBar)
         .sheet(isPresented: $showAccount) { AccountSheet() }
         #endif
+    }
+
+    private func shelves(_ shelves: [CatalogRef]) -> some View {
+        ForEach(shelves) { shelf in
+            let state = model.state(for: shelf)
+            if !state.isEmptyResult {
+                PosterShelf(title: shelf.title, path: shelf.path, state: state)
+            }
+        }
     }
 }

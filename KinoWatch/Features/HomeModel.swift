@@ -5,7 +5,10 @@ import SwiftUI
 @MainActor
 @Observable
 final class HomeModel {
-    let shelves: [CatalogRef]
+    /// The user's own lists, shown first.
+    let personalShelves: [CatalogRef]
+    let catalogShelves: [CatalogRef]
+    private var shelves: [CatalogRef] { personalShelves + catalogShelves }
     private(set) var states: [String: ShelfState] = [:]
     private(set) var hasLoaded = false
     @ObservationIgnored private let repository: any KinoRepository
@@ -14,10 +17,12 @@ final class HomeModel {
     init(username: String, repository: any KinoRepository = Services.repository) {
         self.repository = repository
         watchlistPath = "/watchlist/\(username)"
-        shelves = [
+        personalShelves = [
             CatalogRef(title: "Watching", path: "/watchlist/\(username)"),
             CatalogRef(title: "New Episodes", path: "/media/new-serial-episodes"),
             CatalogRef(title: "Recently Watched", path: "/history"),
+        ]
+        catalogShelves = [
             CatalogRef(title: "New Releases", path: "/popular"),
             CatalogRef(title: "Movies", path: "/movie"),
             CatalogRef(title: "Series", path: "/serial"),

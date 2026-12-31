@@ -16,7 +16,10 @@ struct CatalogItem: Identifiable, Hashable, Sendable, Codable {
     let kinopoiskRating: String?
     /// Release date, e.g. `2025-09-29`, where the list came with one; see `ReleaseDates` for the others.
     var releaseDate: String? = nil
+    /// The title's IMDb or TMDB page, set only when kino.watch doesn't have it; its `id` is then a negative TMDB id.
+    var externalURL: URL? = nil
 
+    var isAvailable: Bool { externalURL == nil }
     var ref: ItemRef { ItemRef(id: id, title: title, posterURL: posterURL) }
 }
 

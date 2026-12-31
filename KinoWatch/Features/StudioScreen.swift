@@ -1,11 +1,11 @@
 import Observation
 import SwiftUI
 
-/// Loads a studio's titles, a few at a time, as they are found on kino.watch.
+/// Loads a studio's titles, a few at a time, as they are found on kino.watch. Charts also list the titles it lacks.
 @MainActor
 @Observable
 final class StudioModel {
-    /// Titles looked up at once; keeps the load on the site low.
+    /// Titles looked up before the list is updated.
     private static let batchSize = 8
     /// Posters to add per load.
     private static let loadSize = 16
@@ -62,6 +62,12 @@ final class StudioModel {
         isLoading = false
     }
 
+    /// The titles found so far as a shelf.
+    var shelfState: ShelfState {
+        if !items.isEmpty || isFinished { return .loaded(items) }
+        return error == nil ? .loading : .failed
+    }
+
     func retry() { request.loads += 1 }
 
     func loadMore(after item: CatalogItem) {
@@ -98,7 +104,7 @@ final class StudioModel {
                 continue
             }
             let batch = Array(pending.prefix(Self.batchSize))
-            let found = try await matcher.items(for: batch, media: media)
+            let found = try await matcher.items(for: batch, media: media).filter { studio.isChart || $0.isAvailable }
             try Task.checkCancellation()
             pending.removeFirst(batch.count)
             misses = found.isEmpty ? misses + batch.count : 0
@@ -108,7 +114,7 @@ final class StudioModel {
     }
 }
 
-/// A studio's series or movies that kino.watch has.
+/// A studio's series or movies that kino.watch has, or a chart's, with those it lacks marked.
 struct StudioScreen: View {
     @State private var model: StudioModel
 
@@ -130,7 +136,9 @@ struct StudioScreen: View {
             if model.studio.media.count > 1 {
                 ToolbarItem(placement: .principal) { mediaPicker }
             }
-            ToolbarItem(placement: .primaryAction) { sortMenu }
+            if !model.studio.isChart {
+                ToolbarItem(placement: .primaryAction) { sortMenu }
+            }
         }
     }
 

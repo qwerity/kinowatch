@@ -149,11 +149,8 @@ struct PosterGrid: View {
                     ForEach(0..<18, id: \.self) { _ in PosterSkeleton() }
                 }
                 ForEach(items) { item in
-                    NavigationLink(value: item.ref) {
-                        PosterCard(item: item)
-                    }
-                    .buttonStyle(.plain)
-                    .onAppear { onAppear(item) }
+                    PosterLink(item: item)
+                        .onAppear { onAppear(item) }
                 }
                 if isLoadingMore && !items.isEmpty {
                     ForEach(0..<4, id: \.self) { _ in PosterSkeleton() }

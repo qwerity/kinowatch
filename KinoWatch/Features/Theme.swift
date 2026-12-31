@@ -57,19 +57,17 @@ struct SectionHeader: View {
     let title: String
     /// Catalog path behind "See All".
     var path: String?
+    /// Studio or chart behind "See All", for lists that aren't the site's.
+    var studio: Studio?
 
     var body: some View {
         HStack(alignment: .firstTextBaseline) {
             if let path {
-                NavigationLink(value: CatalogRef(title: title, path: path)) {
-                    HStack(spacing: 4) {
-                        Text(title)
-                        Image(systemName: "chevron.right")
-                            .font(.subheadline.weight(.bold))
-                            .foregroundStyle(.secondary)
-                    }
-                }
-                .buttonStyle(.plain)
+                NavigationLink(value: CatalogRef(title: title, path: path)) { linkLabel }
+                    .buttonStyle(.plain)
+            } else if let studio {
+                NavigationLink(value: studio) { linkLabel }
+                    .buttonStyle(.plain)
             } else {
                 Text(title)
             }
@@ -77,6 +75,15 @@ struct SectionHeader: View {
         }
         .font(.title3.bold())
         .padding(.horizontal, Theme.pagePadding)
+    }
+
+    private var linkLabel: some View {
+        HStack(spacing: 4) {
+            Text(title)
+            Image(systemName: "chevron.right")
+                .font(.subheadline.weight(.bold))
+                .foregroundStyle(.secondary)
+        }
     }
 }
 

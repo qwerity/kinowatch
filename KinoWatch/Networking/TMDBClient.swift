@@ -29,6 +29,9 @@ struct TMDBTitle: Sendable {
     let searchTitles: [String]
     /// Release or first air date, e.g. `2025-09-29`.
     let releaseDate: String?
+    let title: String
+    let originalTitle: String?
+    let posterURL: URL?
 }
 
 /// Read-only access to TMDB. Uses its own session, so kino.watch cookies and headers are never sent there.
@@ -42,10 +45,7 @@ struct TMDBClient: Sendable {
 
     init(apiKey: String) {
         self.apiKey = apiKey
-        let config = URLSessionConfiguration.default
-        config.httpCookieStorage = nil
-        config.httpShouldSetCookies = false
-        session = URLSession(configuration: config)
+        session = .withoutCookies()
     }
 
     /// Lists a studio's titles.
@@ -58,8 +58,51 @@ struct TMDBClient: Sendable {
             try await discover(filter: "with_companies", ids: ids, media: media, sort: sort, page: page)
         case .netflixMovies:
             try NetflixMovies.page(page, size: Self.pageSize, sort: sort)
+        case .chart(let chart):
+            try await titles(chart, media: media, page: page)
         }
     }
+
+    /// Lists a chart's titles. TMDB's own popular and top rated lists aren't used: daily shows lead the first, and
+    /// titles with a few hundred votes the second.
+    private func titles(_ chart: Chart, media: StudioMedia, page: Int) async throws -> TMDBPage {
+        let date = Self.dateField(media)
+        let pastYear = [
+            "\(date).gte": Self.day(.now.addingTimeInterval(-365 * 86_400)),
+            "\(date).lte": Self.day(.now),
+        ]
+        switch chart {
+        case .trending:
+            return try await list("trending/\(media.tmdbPath)/week", [:], page: page)
+        case .popular:
+            return try await list("discover/\(media.tmdbPath)", pastYear.merging(["sort_by": "vote_count.desc"]) { $1 }, page: page)
+        case .best:
+            let query = ["sort_by": "vote_average.desc", "vote_count.gte": "300"]
+            return try await list("discover/\(media.tmdbPath)", pastYear.merging(query) { $1 }, page: page)
+        case .topRated:
+            // Series get fewer votes than movies.
+            let query = ["sort_by": "vote_average.desc", "vote_count.gte": media == .series ? "1000" : "3000"]
+            return try await list("discover/\(media.tmdbPath)", query, page: page)
+        case .streaming:
+            return try await mdbList("official/justwatch-streaming-charts", media: media, page: page)
+        case .imdbPopular:
+            return try await mdbList("official/moviemeter", media: media, page: page)
+        case .imdbTop:
+            let list = media == .series ? "snoak/imdb-top-250-shows" : "snoak/imdb-top-250-movies"
+            return try await mdbList(list, media: media, page: page)
+        }
+    }
+
+    private func mdbList(_ list: String, media: StudioMedia, page: Int) async throws -> TMDBPage {
+        guard let client = MDBListClient.shared else { throw MDBListError.noKey }
+        return try await client.titles(list: list, media: media, page: page)
+    }
+
+    private static func dateField(_ media: StudioMedia) -> String {
+        media == .series ? "first_air_date" : "primary_release_date"
+    }
+
+    private static func day(_ date: Date) -> String { date.formatted(.iso8601.year().month().day()) }
 
     /// The IMDb number and searchable titles of one TMDB title.
     func title(id: Int, media: StudioMedia) async throws -> TMDBTitle {
@@ -76,36 +119,45 @@ struct TMDBClient: Sendable {
         return TMDBTitle(
             imdbNumber: details.external_ids?.imdb_id.flatMap { Int($0.dropFirst(2)) },
             searchTitles: candidates.compactMap { $0 }.filter { !$0.isEmpty && seen.insert($0.lowercased()).inserted },
-            releaseDate: details.date
+            releaseDate: details.date,
+            title: candidates[1] ?? candidates[0] ?? "",
+            originalTitle: candidates[0],
+            posterURL: details.poster_path.flatMap { URL(string: "https://image.tmdb.org/t/p/w500\($0)") }
         )
     }
 
+    /// An IMDb number as in IMDb's links, e.g. `tt0111161`.
+    static func imdbID(_ number: Int) -> String { String(format: "tt%07ld", number) }
+
     /// The release or first air date (e.g. `2025-09-29`) of the title with an IMDb number.
     func releaseDate(imdbNumber: Int) async throws -> String? {
-        let id = String(format: "tt%07ld", imdbNumber)
-        let found = try await get(Found.self, "find/\(id)", ["external_source": "imdb_id"])
+        let found = try await get(Found.self, "find/\(Self.imdbID(imdbNumber))", ["external_source": "imdb_id"])
         return (found.movie_results + found.tv_results).compactMap(\.date).first
     }
 
     private func discover(
         filter: String, ids: [Int], media: StudioMedia, sort: StudioSort, page: Int
     ) async throws -> TMDBPage {
-        let date = media == .series ? "first_air_date" : "primary_release_date"
-        var query = [filter: ids.map(String.init).joined(separator: "|"), "page": String(page)]
+        let date = Self.dateField(media)
+        var query = [filter: ids.map(String.init).joined(separator: "|")]
         switch sort {
         case .popular:
             // TMDB's own `popularity` puts daily and licensed shows first; the number of votes doesn't.
             query["sort_by"] = "vote_count.desc"
         case .newest:
             query["sort_by"] = "\(date).desc"
-            query["\(date).lte"] = Date.now.formatted(.iso8601.year().month().day())
+            query["\(date).lte"] = Self.day(.now)
             // Titles nobody has voted for are hardly ever on kino.watch, and there are enough to end the list early.
             query["vote_count.gte"] = "1"
         case .rating:
             query["sort_by"] = "vote_average.desc"
             query["vote_count.gte"] = String(NetflixMovies.minimumRatingVotes)
         }
-        let result = try await get(Discover.self, "discover/\(media.tmdbPath)", query)
+        return try await list("discover/\(media.tmdbPath)", query, page: page)
+    }
+
+    private func list(_ path: String, _ query: [String: String], page: Int) async throws -> TMDBPage {
+        let result = try await get(Discover.self, path, query.merging(["page": String(page)]) { $1 })
         return TMDBPage(ids: result.results.map(\.id), hasMore: page < min(result.total_pages, 500))
     }
 
@@ -113,13 +165,8 @@ struct TMDBClient: Sendable {
         var components = URLComponents(string: "https://api.themoviedb.org/3/\(path)")!
         components.queryItems = query.map { URLQueryItem(name: $0.key, value: $0.value) }
             + [URLQueryItem(name: "api_key", value: apiKey)]
-        let (data, response): (Data, URLResponse)
-        do {
-            (data, response) = try await session.data(from: components.url!)
-        } catch let error as URLError where error.code == .cancelled {
-            throw CancellationError()
-        }
-        let status = (response as? HTTPURLResponse)?.statusCode ?? -1
+        let (data, response) = try await session.fetch(components.url!)
+        let status = response?.statusCode ?? -1
         guard status == 200 else { throw TMDBError.http(status) }
         do {
             return try JSONDecoder().decode(T.self, from: data)
@@ -151,6 +198,7 @@ struct TMDBClient: Sendable {
         let name: String?
         let original_title: String?
         let original_name: String?
+        let poster_path: String?
         let release_date: String?
         let first_air_date: String?
         var date: String? { release_date?.nilIfEmpty ?? first_air_date?.nilIfEmpty }

@@ -5,9 +5,13 @@ It signs in through the site's own login page, then reads the same pages and end
 with that session; there is no official API key involved.
 
 - Home with featured titles and shelves; Watching, Bookmarks, History and Browse sections; search.
-- Native playback (AVKit) with resume, progress sync, auto-advance, Picture in Picture (iPhone) and track menus.
+- Native playback (AVKit) with resume, progress sync, auto-advance, a Next Episode button, Picture in Picture (iPhone)
+  and track menus.
   Mac: plays inside the main window with its own auto-hiding bars; the bottom bar shrinks the window to a small
   player, and the top bar's pin button floats the window while a video plays.
+- Discover: trending, popular and top rated movies and series from TMDB; this week's trending titles are also on
+  Home. Titles kino.watch doesn't have are marked "Not available yet" and open their IMDb page. With an MDBList key it adds IMDb's popular titles and Top 250, and JustWatch's
+  streaming charts.
 - Productions: series and movies by network or film studio. The lists come from TMDB; each title is looked up on kino.watch
   and confirmed by IMDb ID, and titles without a match are left out. Netflix movies come from a bundled list, refreshed
   with `python3 scripts/update-netflix-movies.py`.
@@ -22,7 +26,8 @@ Signing settings come from environment variables, so nothing personal lives in t
 | `KINO_TEAM_ID` | Your Apple Developer Team ID (a free Personal Team works) |
 | `KINO_BUNDLE_ID` | A bundle identifier unique to you, e.g. `com.yourname.kinowatch` (default `com.example.kinowatch`) |
 | `KINO_DEVICE_ID` | Your iPhone's UDID, from `xcrun devicectl list devices` (iPhone scripts only) |
-| `TMDB_API_KEY` | Optional [TMDB](https://www.themoviedb.org/settings/api) API key (v3) for Productions; it is embedded in the built app |
+| `TMDB_API_KEY` | Optional [TMDB](https://www.themoviedb.org/settings/api) API key (v3) for Productions and Discover; it is embedded in the built app |
+| `MDBLIST_API_KEY` | Optional [MDBList](https://mdblist.com/preferences/) API key for the IMDb and streaming charts in Discover (needs `TMDB_API_KEY` too); it is embedded in the built app |
 
 Copy `.env.example` to `.env` (git-ignored), fill it in, and load it into the shell before building:
 ```sh

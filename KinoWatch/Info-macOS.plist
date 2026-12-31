@@ -4,5 +4,7 @@
 <dict>
 	<key>TMDBAPIKey</key>
 	<string>$(TMDB_API_KEY)</string>
+	<key>MDBListAPIKey</key>
+	<string>$(MDBLIST_API_KEY)</string>
 </dict>
 </plist>

@@ -34,6 +34,8 @@ struct Studio: Identifiable, Hashable, Sendable {
         case companies([Int])
         /// `netflix-movies.json`: TMDB doesn't record which movies are Netflix's.
         case netflixMovies
+        /// A ranking across all studios.
+        case chart(Chart)
     }
 
     let title: String
@@ -47,6 +49,52 @@ struct Studio: Identifiable, Hashable, Sendable {
     var media: [StudioMedia] { StudioMedia.allCases.filter { source(for: $0) != nil } }
 
     func source(for media: StudioMedia) -> Source? { media == .series ? series : movies }
+
+    /// Whether the list comes in its own order, so it can't be sorted.
+    var isChart: Bool { if case .chart = series ?? movies { true } else { false } }
+}
+
+/// TMDB rankings to find something to watch: a sidebar section on the Mac, Browse tiles on iOS.
+enum Chart: String, CaseIterable, Identifiable, Sendable {
+    case trending, streaming, imdbPopular, popular, best, topRated, imdbTop
+
+    /// The charts this build can load, given a `StudioMatcher`. IMDb's Top 250 takes the place of TMDB's ratings when
+    /// there is an MDBList key.
+    static let available: [Chart] = allCases.filter {
+        switch $0 {
+        case .trending, .popular, .best: true
+        case .topRated: MDBListClient.shared == nil
+        case .streaming, .imdbPopular, .imdbTop: MDBListClient.shared != nil
+        }
+    }
+
+    var id: String { rawValue }
+
+    var title: String {
+        switch self {
+        case .trending: "Trending This Week"
+        case .streaming: "Streaming Now"
+        case .imdbPopular: "Popular on IMDb"
+        case .popular: "Popular This Year"
+        case .best: "Best of the Year"
+        case .topRated: "Top Rated"
+        case .imdbTop: "IMDb Top 250"
+        }
+    }
+
+    var icon: String {
+        switch self {
+        case .trending: "flame"
+        case .streaming: "play.tv"
+        case .imdbPopular: "person.3"
+        case .popular: "chart.line.uptrend.xyaxis"
+        case .best: "star"
+        case .topRated, .imdbTop: "trophy"
+        }
+    }
+
+    /// The chart as a page with series and movies.
+    var studio: Studio { Studio(title: title, series: .chart(self), movies: .chart(self)) }
 }
 
 /// A set of studios with its own page: a sidebar entry on the Mac, a Browse tile on iOS.
