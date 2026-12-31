@@ -16,6 +16,8 @@ final class PlayerModel {
     private(set) var failure: String?
     /// Whether playback is waiting for data (starting up or rebuffering).
     private(set) var isBuffering = false
+    /// Whether the video has reached the part that counts as watched, usually the credits.
+    private(set) var isEnding = false
     /// Incremented on every `play` call so the UI knows to present the player.
     private(set) var presentationToken = 0
 
@@ -93,6 +95,7 @@ final class PlayerModel {
     private func load() {
         guard let episode = current else { return }
         failure = nil
+        isEnding = false
         detachItemObservers()
         guard let url = episode.manifest else {
             player.replaceCurrentItem(with: nil)
@@ -161,7 +164,9 @@ final class PlayerModel {
             sendProgress(seconds)
         }
         let duration = itemDuration
-        if duration > 0, seconds >= duration * Self.completedFraction { markCompleted() }
+        let isEnding = duration > 0 && seconds >= duration * Self.completedFraction
+        if isEnding != self.isEnding { self.isEnding = isEnding }
+        if isEnding { markCompleted() }
     }
 
     private var itemDuration: Double {

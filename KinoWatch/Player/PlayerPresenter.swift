@@ -16,6 +16,7 @@ final class PlayerPresenter: NSObject, @MainActor AVPlayerViewControllerDelegate
     func present() {
         if let controller, controller.presentingViewController != nil { return }
         let controller = PlayerViewController()
+        controller.model = model
         controller.player = model.player
         controller.delegate = self
         controller.allowsPictureInPicturePlayback = true
@@ -65,9 +66,72 @@ final class PlayerPresenter: NSObject, @MainActor AVPlayerViewControllerDelegate
     }
 }
 
-/// Reports when the user closes the full-screen player.
-final class PlayerViewController: AVPlayerViewController {
+/// The system player with a Next Episode button. AVKit has no place for custom controls on iOS and doesn't tell when its
+/// own are visible, so the button shows for a few seconds after a touch, and throughout the end of an episode.
+final class PlayerViewController: AVPlayerViewController, UIGestureRecognizerDelegate {
+    private static let visibleTime = Duration.seconds(4)
+
+    var model: PlayerModel?
     var onDismiss: (() -> Void)?
+    private var wasTouched = false
+    private var hideTask: Task<Void, Never>?
+
+    private lazy var nextButton: UIButton = {
+        var configuration = UIButton.Configuration.glass()
+        configuration.title = "Next Episode"
+        configuration.image = UIImage(systemName: "forward.end.fill")
+        configuration.imagePadding = 8
+        let button = UIButton(configuration: configuration, primaryAction: UIAction { [weak self] _ in
+            self?.model?.playNext()
+        })
+        button.alpha = 0
+        button.translatesAutoresizingMaskIntoConstraints = false
+        return button
+    }()
+
+    override func viewDidLoad() {
+        super.viewDidLoad()
+        view.addSubview(nextButton)
+        NSLayoutConstraint.activate([
+            nextButton.trailingAnchor.constraint(equalTo: view.safeAreaLayoutGuide.trailingAnchor, constant: -20),
+            nextButton.bottomAnchor.constraint(equalTo: view.safeAreaLayoutGuide.bottomAnchor, constant: -110),
+        ])
+        let tap = UITapGestureRecognizer(target: self, action: #selector(touched))
+        tap.cancelsTouchesInView = false
+        tap.delegate = self
+        view.addGestureRecognizer(tap)
+    }
+
+    override func viewDidLayoutSubviews() {
+        super.viewDidLayoutSubviews()
+        view.bringSubviewToFront(nextButton)
+    }
+
+    /// Runs again whenever the model's `hasNext` or `isEnding` changes.
+    override func updateProperties() {
+        super.updateProperties()
+        let isEnding = model?.isEnding == true
+        let isVisible = model?.hasNext == true && (wasTouched || isEnding || UIAccessibility.isVoiceOverRunning)
+        UIView.animate(withDuration: 0.25) { self.nextButton.alpha = isVisible ? 1 : 0 }
+    }
+
+    @objc private func touched() {
+        wasTouched = true
+        setNeedsUpdateProperties()
+        hideTask?.cancel()
+        hideTask = Task { [weak self] in
+            try? await Task.sleep(for: Self.visibleTime)
+            guard !Task.isCancelled else { return }
+            self?.wasTouched = false
+            self?.setNeedsUpdateProperties()
+        }
+    }
+
+    func gestureRecognizer(
+        _ gestureRecognizer: UIGestureRecognizer, shouldRecognizeSimultaneouslyWith other: UIGestureRecognizer
+    ) -> Bool {
+        true
+    }
 
     override func viewDidDisappear(_ animated: Bool) {
         super.viewDidDisappear(animated)
